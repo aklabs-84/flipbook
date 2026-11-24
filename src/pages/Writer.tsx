@@ -339,13 +339,15 @@ function SeedImport({ onPick }: { onPick: (full: string, topic: string) => void 
     const [open, setOpen] = useState(false)
     const [busy, setBusy] = useState(false)
     const [msg, setMsg] = useState('')
+    const [note, setNote] = useState('')
+    const addToLibrary = useWriterStore((s) => s.addToLibrary)
     const [pieces, setPieces] = useState<DeskPieceItem[] | null>(null)
     const deskKey = loadDeskSession()?.key
     const rooms: SavedSession[] = open ? loadHistory() : []
 
     async function toggle() {
         const next = !open
-        setOpen(next); setMsg('')
+        setOpen(next); setMsg(''); setNote('')
         if (next && deskKey && pieces === null) {
             setBusy(true)
             try { setPieces(await deskList(deskKey)) } catch { setPieces([]); setMsg('책상 글을 못 불러왔어요. 잠시 후 다시 해 보세요.') } finally { setBusy(false) }
@@ -354,7 +356,15 @@ function SeedImport({ onPick }: { onPick: (full: string, topic: string) => void 
     async function fromDesk(it: DeskPieceItem) {
         if (!deskKey) return
         setBusy(true); setMsg('')
-        try { const d = await deskGet(deskKey, it.id); onPick(`${d.title}\n${d.body}`.trim(), shortTopic(d.title, d.body)); setOpen(false) } catch { setMsg('글을 못 가져왔어요.') } finally { setBusy(false) }
+        try {
+            const d = await deskGet(deskKey, it.id)
+            onPick(`${d.title}\n${d.body}`.trim(), shortTopic(d.title, d.body))
+            // 가져온 책상 글은 '내 글 준비 확인'이 세는 책장에도 담는다 (같은 글은 중복 없이 갱신, 이 기기 안에만 저장)
+            const r = addToLibrary({ source: 'desk', ref: it.id, title: d.title.trim() || '(제목 없음)', text: d.body })
+            const short = d.body.trim().length < MIN_PIECE_CHARS ? ` 다만 ${MIN_PIECE_CHARS}자보다 짧아서 ‘내 글 편수’에는 아직 안 세요.` : ''
+            setNote(r === 'full' ? '책장이 가득 차서 책장에는 담지 못했어요. 책장에서 오래된 글을 지워 주세요.' : r === 'updated' ? '책장의 글을 새 내용으로 바꿨어요.' + short : '글을 책장에도 담았어요. 아래 ‘내 글 준비 확인’이 올라가요.' + short)
+            setOpen(false)
+        } catch { setMsg('글을 못 가져왔어요.') } finally { setBusy(false) }
     }
     async function fromRoom(r: SavedSession) {
         setBusy(true); setMsg('')
@@ -369,9 +379,10 @@ function SeedImport({ onPick }: { onPick: (full: string, topic: string) => void 
     return (
         <div style={{ margin: '10px 0' }}>
             <button className="linkbtn" type="button" onClick={() => void toggle()}>{open ? '목록 닫기' : '📥 내 글에서 가져오기'}</button>
+            {note && !open && <p role="status" style={{ margin: '6px 0', fontSize: 16, color: 'var(--ink-2)' }}>{note}</p>}
             {open && (
                 <div style={{ marginTop: 8, border: '2px solid var(--ink-2)', padding: 12, background: '#fff', fontSize: 16, lineHeight: 1.6 }}>
-                    <p style={{ margin: '0 0 8px', color: 'var(--ink-2)' }}>‘주제 한 줄’ 모드에서는 제목(없으면 첫 문장)만 가져와요. 글 전체는 ‘글 바탕으로 이어 쓰기’를 고르면 들어와요. 칸에서 고칠 수 있고, 진짜 이름·학교는 지워 주세요.</p>
+                    <p style={{ margin: '0 0 8px', color: 'var(--ink-2)' }}>작가의 책상 글을 고르면 ‘내 글 준비 확인’ 책장에도 담겨요. ‘주제 한 줄’ 모드에서는 제목(없으면 첫 문장)만 글칸에 가져와요. 글 전체는 ‘글 바탕으로 이어 쓰기’를 고르면 들어와요. 칸에서 고칠 수 있고, 진짜 이름·학교는 지워 주세요.</p>
                     <b>📖 작가의 책상</b>
                     {!deskKey && <p style={{ margin: '4px 0' }}>이 기기에서 책상에 들어간 적이 없어요. 작가의 책상에서 열쇠로 먼저 들어가 주세요.</p>}
                     {deskKey && pieces && pieces.length === 0 && <p style={{ margin: '4px 0' }}>저장한 글이 아직 없어요.</p>}
