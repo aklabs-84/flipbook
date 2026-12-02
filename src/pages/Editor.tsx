@@ -364,11 +364,13 @@ export default function Editor() {
     // Debounced save
     const saveTimeoutRef = useRef<NodeJS.Timeout | null>(null)
     const handleUpdateLayers = useCallback((pageId: string, incoming: any) => {
-        // 캔버스가 저장하는 JSON에는 손그림이 없으므로, 새 값에 'drawing' 키가 없으면 기존 그림을 이어 붙인다
+        // 캔버스가 저장하는 JSON에는 손그림·아래 글이 없으므로, 새 값에 그 키가 없으면 기존 값을 이어 붙인다
         let fabricJson = incoming
-        if (incoming && typeof incoming === 'object' && !Array.isArray(incoming) && !('drawing' in incoming)) {
+        if (incoming && typeof incoming === 'object' && !Array.isArray(incoming)) {
             const old = useBookStore.getState().pages.find(p => p.id === pageId)?.text_layers as any
-            if (old && typeof old === 'object' && old.drawing) fabricJson = { ...incoming, drawing: old.drawing }
+            for (const key of ['drawing', 'caption']) {
+                if (!(key in incoming) && old && typeof old === 'object' && old[key]) fabricJson = { ...fabricJson, [key]: old[key] }
+            }
         }
         updatePage(pageId, { text_layers: fabricJson })
         setSaveStatus('saving')

@@ -3,6 +3,7 @@ import { Database } from '../types/supabase'
 import FabricCanvas from './FabricCanvas'
 import { useEditorStore } from '../store/editorStore'
 import { DrawingPad, DrawingOverlay, readDrawing, withDrawing, type Drawing } from './DrawingPad'
+import { CaptionBand, CaptionPad, CAPTION_BAND, readCaption, withCaption } from './Caption'
 
 type PageData = Database['public']['Tables']['pages']['Row']
 
@@ -41,6 +42,8 @@ const Page = forwardRef<HTMLDivElement, PageProps>(({
     const { activeTool, brushColor, brushWidth, setSelectedLayer, setActiveTool } = useEditorStore()
     const [padOpen, setPadOpen] = useState(false)
     const drawing = readDrawing(page.text_layers)
+    const [captionOpen, setCaptionOpen] = useState(false)
+    const caption = readCaption(page.text_layers)
 
     const handleClick = () => {
         if (activeTool === 'select') {
@@ -70,6 +73,11 @@ const Page = forwardRef<HTMLDivElement, PageProps>(({
             }}
             onClick={handleClick}
         >
+            {/* 아래 글이 있으면 그림과 손그림을 함께 줄여 글 자리를 만든다 (서로 어긋나지 않게) */}
+            <div
+                className="absolute inset-0 z-10 origin-top"
+                style={caption ? { transform: `scale(${(PAGE_HEIGHT - CAPTION_BAND) / PAGE_HEIGHT})` } : undefined}
+            >
             {/* Fabric Canvas Layer */}
             <div
                 className={`absolute inset-0 z-10 ${activeTool === 'draw' ? 'cursor-crosshair' : activeTool === 'eraser' ? 'cursor-cell' : ''}`}
@@ -106,18 +114,41 @@ const Page = forwardRef<HTMLDivElement, PageProps>(({
             <div className="absolute inset-0 z-[15] pointer-events-none">
                 <DrawingOverlay drawing={drawing} />
             </div>
+            </div>
+
+            <CaptionBand text={caption} />
 
             {canDraw && (
-                <button
-                    type="button"
-                    onClick={(e) => { e.stopPropagation(); setPadOpen(true) }}
+                <div
+                    className="absolute top-3 right-3 z-30 flex gap-2"
+                    onClick={(e) => e.stopPropagation()}
                     onMouseDown={(e) => e.stopPropagation()}
                     onTouchStart={(e) => e.stopPropagation()}
-                    className="absolute top-3 right-3 z-30 min-h-[44px] px-4 rounded-xl bg-white/90 border-2 border-brand-purple text-brand-purple font-bold text-sm shadow hover:bg-brand-purple hover:text-white transition"
-                    aria-label="이 쪽에 그림 그리기"
                 >
-                    {drawing ? '✏ 그림 고치기' : '✏ 그리기'}
-                </button>
+                    <button
+                        type="button"
+                        onClick={() => setCaptionOpen(true)}
+                        className="min-h-[44px] px-4 rounded-xl bg-white/90 border-2 border-brand-purple text-brand-purple font-bold text-sm shadow hover:bg-brand-purple hover:text-white transition"
+                        aria-label="이 쪽 그림 아래에 글 넣기"
+                    >
+                        {caption ? '글 고치기' : '글 넣기'}
+                    </button>
+                    <button
+                        type="button"
+                        onClick={() => setPadOpen(true)}
+                        className="min-h-[44px] px-4 rounded-xl bg-white/90 border-2 border-brand-purple text-brand-purple font-bold text-sm shadow hover:bg-brand-purple hover:text-white transition"
+                        aria-label="이 쪽에 그림 그리기"
+                    >
+                        {drawing ? '✏ 그림 고치기' : '✏ 그리기'}
+                    </button>
+                </div>
+            )}
+            {captionOpen && (
+                <CaptionPad
+                    initial={caption}
+                    onCancel={() => setCaptionOpen(false)}
+                    onDone={(t) => { onUpdateLayers(page.id, withCaption(page.text_layers, t)); setCaptionOpen(false) }}
+                />
             )}
             {padOpen && (
                 <DrawingPad

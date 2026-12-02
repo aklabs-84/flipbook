@@ -5,6 +5,8 @@ import { useWriterStore } from '../store/writerStore'
 import { useAuthStore } from '../store/authStore'
 import Character, { CHAR_VIEWBOX } from '../components/writer/Character'
 import LookEditor from '../components/writer/LookEditor'
+import Interview from '../components/writer/Interview'
+import { clearAnswers } from '../data/interview'
 import { DEFAULT_LOOK, SAMPLES, normalizeLook } from '../data/charParts'
 import { EVENT_MOOD, getTemper, moodLine } from '../lib/writerLook'
 import { GENRES, getGenre } from '../data/genres'
@@ -734,6 +736,8 @@ function LibrarySection({ toast }: { toast: (m: string) => void }) {
 function SheetPanel({ toast, mood, onMood }: { toast: (m: string) => void; mood: Mood; onMood: (m: Mood) => void }) {
     const { writer, updateLook, reset } = useWriterStore()
     const w = writer!
+    const [interview, setInterview] = useState(false)
+    const entryRef = useRef<HTMLButtonElement>(null)
     return (
         <>
             <p className="kicker">작가 설정서</p>
@@ -744,13 +748,18 @@ function SheetPanel({ toast, mood, onMood }: { toast: (m: string) => void; mood:
                 <dt>좋아하는 것</dt><dd>{w.persona.likes || '-'}</dd>
                 <dt>쓰지 않는 것</dt><dd>{w.persona.avoids || '-'}</dd>
             </dl>
+            <div className="iv-entry">
+                <button ref={entryRef} className="linkbtn" onClick={() => setInterview(true)}>나를 닮은 AI 작가 인터뷰 하기</button>
+                <p className="note">질문에 골라 답하면, AI에게 보여 줄 내 답안이 만들어져요.</p>
+            </div>
+            {interview && <Interview look={normalizeLook(w.look)} temper={getTemper(w.persona)} onClose={() => { setInterview(false); requestAnimationFrame(() => entryRef.current?.focus()) }} />}
             <div className="dl"><dt>모습 꾸미기</dt>
                 <LookEditor look={normalizeLook(w.look)} level={w.level} onChange={updateLook} mood={mood} onMood={onMood} />
             </div>
             <p className="note">이 기기의 브라우저에 저장돼요. 다른 기기에서는 보이지 않아요.</p>
             <ClassSection toast={toast} />
             <div className="resetrow">
-                <button className="linkbtn" onClick={() => { if (window.confirm(`정말 ${w.name} 작가를 지우고 처음부터 다시 만들까요?\n\n레벨, 경험치, 써 온 글 기록이 모두 사라지고 되돌릴 수 없어요.\n(이미 플립북으로 보낸 책은 그대로 남아요)`)) { reset(); toast('새로 시작해요') } }}>처음부터 다시 만들기</button>
+                <button className="linkbtn" onClick={() => { if (window.confirm(`정말 ${w.name} 작가를 지우고 처음부터 다시 만들까요?\n\n레벨, 경험치, 써 온 글 기록이 모두 사라지고 되돌릴 수 없어요.\n(이미 플립북으로 보낸 책은 그대로 남아요)`)) { reset(); clearAnswers(); toast('새로 시작해요') } }}>처음부터 다시 만들기</button>
                 <span>작가를 새로 고르고 싶을 때 눌러요</span>
             </div>
         </>
