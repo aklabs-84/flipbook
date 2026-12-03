@@ -1,9 +1,9 @@
-import React, { forwardRef, useState } from 'react'
+import React, { forwardRef, useEffect, useState } from 'react'
 import { Database } from '../types/supabase'
 import FabricCanvas from './FabricCanvas'
 import { useEditorStore } from '../store/editorStore'
 import { DrawingPad, DrawingOverlay, readDrawing, withDrawing, type Drawing } from './DrawingPad'
-import { CaptionBand, CaptionPad, CAPTION_BAND, readCaption, withCaption } from './Caption'
+import { CaptionBand, CaptionPad, CAPTION_BAND, captionLayout, readCaption, readCaptionStyle, withCaption } from './Caption'
 
 type PageData = Database['public']['Tables']['pages']['Row']
 
@@ -27,6 +27,21 @@ interface PageProps {
 const PAGE_WIDTH = 650
 const PAGE_HEIGHT = 850
 
+// 그림의 가로÷세로 비율 (글과 묶어 놓을 자리를 계산할 때 쓴다)
+function useImageRatio(url: string | null) {
+    const [loaded, setLoaded] = useState<{ url: string; ratio: number } | null>(null)
+    useEffect(() => {
+        if (!url) return
+        let alive = true
+        const img = new Image()
+        img.crossOrigin = 'anonymous' // 캔버스와 같은 방식으로 받아 한 번만 내려받는다
+        img.onload = () => { if (alive && img.naturalHeight) setLoaded({ url, ratio: img.naturalWidth / img.naturalHeight }) }
+        img.src = url
+        return () => { alive = false }
+    }, [url])
+    return loaded && loaded.url === url ? loaded.ratio : null
+}
+
 const Page = forwardRef<HTMLDivElement, PageProps>(({
     page,
     index,
@@ -44,6 +59,10 @@ const Page = forwardRef<HTMLDivElement, PageProps>(({
     const drawing = readDrawing(page.text_layers)
     const [captionOpen, setCaptionOpen] = useState(false)
     const caption = readCaption(page.text_layers)
+    const captionStyle = readCaptionStyle(page.text_layers)
+    const isContain = page.image_fit === 'contain' && !!page.media_url
+    const ratio = useImageRatio(isContain && caption ? page.media_url : null)
+    const layout = caption && ratio ? captionLayout(PAGE_WIDTH, PAGE_HEIGHT, ratio, captionStyle) : null
 
     const handleClick = () => {
         if (activeTool === 'select') {
@@ -73,10 +92,12 @@ const Page = forwardRef<HTMLDivElement, PageProps>(({
             }}
             onClick={handleClick}
         >
-            {/* 아래 글이 있으면 그림과 손그림을 함께 줄여 글 자리를 만든다 (서로 어긋나지 않게) */}
+            {/* 글이 있으면 그림과 손그림을 함께 옮기고 줄여 글 자리를 만든다 (서로 어긋나지 않게) */}
             <div
                 className="absolute inset-0 z-10 origin-top"
-                style={caption ? { transform: `scale(${(PAGE_HEIGHT - CAPTION_BAND) / PAGE_HEIGHT})` } : undefined}
+                style={layout
+                    ? { transform: `translateY(${layout.shiftY}px) scale(${layout.scale})` }
+                    : caption ? { transform: `scale(${(PAGE_HEIGHT - CAPTION_BAND) / PAGE_HEIGHT})` } : undefined}
             >
             {/* Fabric Canvas Layer */}
             <div
@@ -91,6 +112,7 @@ const Page = forwardRef<HTMLDivElement, PageProps>(({
                     initialData={page.text_layers}
                     backgroundImage={page.media_url || undefined}
                     imageFit={page.image_fit === 'contain' ? 'contain' : 'cover'}
+                    clearPaper={isContain && !!caption}
                     pageId={page.id}
                     command={command}
                     onUpdate={(json) => onUpdateLayers(page.id, json)}
@@ -116,7 +138,7 @@ const Page = forwardRef<HTMLDivElement, PageProps>(({
             </div>
             </div>
 
-            <CaptionBand text={caption} />
+            <CaptionBand text={caption} size={captionStyle.size} top={layout?.textTop} height={layout?.bandH} />
 
             {canDraw && (
                 <div
@@ -129,7 +151,7 @@ const Page = forwardRef<HTMLDivElement, PageProps>(({
                         type="button"
                         onClick={() => setCaptionOpen(true)}
                         className="min-h-[44px] px-4 rounded-xl bg-white/90 border-2 border-brand-purple text-brand-purple font-bold text-sm shadow hover:bg-brand-purple hover:text-white transition"
-                        aria-label="이 쪽 그림 아래에 글 넣기"
+                        aria-label="이 쪽에 글 넣기"
                     >
                         {caption ? '글 고치기' : '글 넣기'}
                     </button>
@@ -146,8 +168,10 @@ const Page = forwardRef<HTMLDivElement, PageProps>(({
             {captionOpen && (
                 <CaptionPad
                     initial={caption}
+                    initialStyle={captionStyle}
+                    canResizeImage={isContain}
                     onCancel={() => setCaptionOpen(false)}
-                    onDone={(t) => { onUpdateLayers(page.id, withCaption(page.text_layers, t)); setCaptionOpen(false) }}
+                    onDone={(t, st) => { onUpdateLayers(page.id, withCaption(page.text_layers, t, st)); setCaptionOpen(false) }}
                 />
             )}
             {padOpen && (

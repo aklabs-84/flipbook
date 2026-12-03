@@ -15,6 +15,7 @@ interface FabricCanvasProps {
     onUpdate?: (json: any) => void
     onSelect?: (target: any | null) => void
     imageFit?: 'cover' | 'contain'
+    clearPaper?: boolean // true면 흰 바탕을 깔지 않아 쪽의 종이색이 보인다
 }
 
 export default function FabricCanvas({
@@ -29,7 +30,8 @@ export default function FabricCanvas({
     command,
     onUpdate,
     onSelect,
-    imageFit = 'cover' // Default to cover for backward compatibility
+    imageFit = 'cover', // Default to cover for backward compatibility
+    clearPaper
 }: FabricCanvasProps) {
     const canvasRef = useRef<HTMLCanvasElement>(null)
     const fabricRef = useRef<fabric.Canvas | null>(null)
@@ -305,7 +307,7 @@ export default function FabricCanvas({
     }, [command, width, height, brushColor, pageId, safeRender, handleModified])
 
     return (
-        <div className="w-full h-full relative overflow-hidden bg-white">
+        <div className={`w-full h-full relative overflow-hidden ${clearPaper ? '' : 'bg-white'}`}>
             <canvas ref={canvasRef} />
         </div>
     )

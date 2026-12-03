@@ -368,7 +368,7 @@ export default function Editor() {
         let fabricJson = incoming
         if (incoming && typeof incoming === 'object' && !Array.isArray(incoming)) {
             const old = useBookStore.getState().pages.find(p => p.id === pageId)?.text_layers as any
-            for (const key of ['drawing', 'caption']) {
+            for (const key of ['drawing', 'caption', 'captionStyle']) {
                 if (!(key in incoming) && old && typeof old === 'object' && old[key]) fabricJson = { ...fabricJson, [key]: old[key] }
             }
         }
