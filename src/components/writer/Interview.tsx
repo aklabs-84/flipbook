@@ -12,6 +12,7 @@ const COLORS = ['#E8553E', '#F7C844', '#66A844', '#4A90B8', '#A9743F', '#7A5F52'
 const SAY = ['편하게 골라요. 정답은 없어요!', '좋아요, 하나씩 알아 갈게요.', '오, 그렇구나!', '말투를 조금씩 알 것 같아요.', '잘하고 있어요!']
 const PRIVACY_WARN = '개인정보처럼 보여요. 복사할 때 ○○로 가려져요.'
 const FINISH_SAY = '다 모였어요! 이제 AI에게 가져가요.'
+const LIST_SAY = '고치고 싶은 답을 눌러요.'
 
 // 이어서 하기: 답한 적이 있으면 처음 비어 있는 문항부터
 function startIndex(answers: Answers) {
@@ -23,7 +24,11 @@ function startIndex(answers: Answers) {
 export default function Interview({ look, temper, onClose }: { look: Look; temper: Temper; onClose: () => void }) {
     const [answers, setAnswers] = useState<Answers>(loadAnswers)
     const [i, setI] = useState(() => startIndex(answers))
-    const [bubble, setBubble] = useState(() => (i >= TOTAL ? FINISH_SAY : SAY[0]))
+    // 다 답한 뒤에 다시 열면 답안 목록부터 보여 준다
+    const [list, setList] = useState(() => i >= TOTAL)
+    const [fix, setFix] = useState<number | null>(null) // 목록에서 고치는 중인 문항
+    const lastFixed = useRef<number | null>(null)
+    const [bubble, setBubble] = useState(() => (i >= TOTAL ? LIST_SAY : SAY[0]))
     const [cheers, setCheers] = useState(0)
     const screen = useRef<HTMLDivElement>(null)
 
@@ -35,11 +40,17 @@ export default function Interview({ look, temper, onClose }: { look: Look; tempe
         return () => { document.body.style.overflow = prev }
     }, [])
 
-    // 문항이 바뀌면 맨 위로 올리고 질문에 초점
+    // 화면이 바뀌면 맨 위로 올리고 질문에 초점. 고치고 돌아온 목록은 그 답 자리로
     useEffect(() => {
         screen.current?.scrollTo(0, 0)
-        screen.current?.querySelector<HTMLElement>('.iv-q')?.focus({ preventScroll: true })
-    }, [i])
+        const back = list && fix === null && lastFixed.current !== null
+            ? screen.current?.querySelector<HTMLElement>(`[data-fix="${lastFixed.current}"]`)
+            : null
+        if (back) {
+            back.scrollIntoView({ block: 'center' })
+            back.focus({ preventScroll: true })
+        } else screen.current?.querySelector<HTMLElement>('.iv-q')?.focus({ preventScroll: true })
+    }, [i, list, fix])
 
     const patch = (n: number, next: Partial<Answer>) => setAnswers((all) => ({ ...all, [n]: { ...emptyAnswer(), ...all[n], ...next } }))
     const cheer = () => { setBubble(SAY[(i % 4) + 1]); setCheers((c) => c + 1) }
@@ -50,6 +61,10 @@ export default function Interview({ look, temper, onClose }: { look: Look; tempe
         setI(n)
     }
     const advance = () => { cheer(); go(i + 1) }
+    const openList = () => { lastFixed.current = null; setBubble(LIST_SAY); setList(true) }
+    const startFix = (k: number) => { lastFixed.current = k; setBubble('천천히 다시 골라요.'); setFix(k) }
+    const endFix = () => { setBubble('고쳤어요! 다시 복사해서 AI에게 보여 줘요.'); setCheers((c) => c + 1); setFix(null) }
+    const reviewing = list && fix === null
     const books = QUESTIONS.filter((q) => q.t !== 'ai' && isDone(q, answers))
 
     return createPortal(
@@ -61,9 +76,9 @@ export default function Interview({ look, temper, onClose }: { look: Look; tempe
                     <button className="iv-close" onClick={onClose}>← 작가 설정서로</button>
                 </header>
                 <div className="iv-xp" aria-hidden="true">
-                    {QUESTIONS.map((q, k) => <i key={q.n} className={k === i ? 'now' : k < i && isDone(q, answers) ? 'on' : ''} />)}
+                    {QUESTIONS.map((q, k) => <i key={q.n} className={k === (fix ?? i) ? 'now' : (fix !== null || k < i) && isDone(q, answers) ? 'on' : ''} />)}
                 </div>
-                <div className="iv-grid">
+                <div className={reviewing ? 'iv-grid review' : 'iv-grid'}>
                     <section className="iv-scene" aria-label="작가의 방">
                         <div className="iv-win" />
                         <div className="iv-floor" />
@@ -77,9 +92,15 @@ export default function Interview({ look, temper, onClose }: { look: Look; tempe
                         </svg>
                     </section>
                     <div className="iv-panel">
-                        {i < TOTAL
-                            ? <Step key={i} q={QUESTIONS[i]} index={i} answers={answers} patch={patch} cheer={cheer} advance={advance} back={() => go(i - 1)} />
-                            : <Finish answers={answers} back={() => go(TOTAL - 1)} />}
+                        {fix !== null ? (
+                            <Step key={`fix${fix}`} q={QUESTIONS[fix]} index={fix} answers={answers} patch={patch} cheer={cheer} advance={endFix} fixing />
+                        ) : list ? (
+                            <Review answers={answers} onFix={startFix} back={() => { setList(false); setBubble(FINISH_SAY) }} />
+                        ) : i < TOTAL ? (
+                            <Step key={i} q={QUESTIONS[i]} index={i} answers={answers} patch={patch} cheer={cheer} advance={advance} back={() => go(i - 1)} />
+                        ) : (
+                            <Finish answers={answers} onList={openList} back={() => go(TOTAL - 1)} />
+                        )}
                     </div>
                 </div>
             </div>
@@ -95,10 +116,11 @@ interface StepProps {
     patch: (n: number, next: Partial<Answer>) => void
     cheer: () => void
     advance: () => void
-    back: () => void
+    back?: () => void
+    fixing?: boolean // 목록에서 이 문항 하나만 고치는 중
 }
 
-function Step({ q, index, answers, patch, cheer, advance, back }: StepProps) {
+function Step({ q, index, answers, patch, cheer, advance, back, fixing }: StepProps) {
     const a = answers[q.n] ?? emptyAnswer()
     const typed = q.t === 'text' || q.t === 'long'
     const [ab, setAb] = useState(false)
@@ -175,14 +197,14 @@ function Step({ q, index, answers, patch, cheer, advance, back }: StepProps) {
 
             <p key={shake} className={shake && warn ? 'iv-warn shake' : 'iv-warn'} role="status">{warn}</p>
             <div className="iv-nav">
-                {index ? <button className="iv-back" onClick={back}>← 뒤로</button> : <span />}
-                <button className="iv-go" onClick={next}>{index === TOTAL - 1 ? '다 했어요!' : '다음 →'}</button>
+                {index && !fixing ? <button className="iv-back" onClick={back}>← 뒤로</button> : <span />}
+                <button className="iv-go" onClick={next}>{fixing ? '고치고 돌아가기' : index === TOTAL - 1 ? '다 했어요!' : '다음 →'}</button>
             </div>
         </div>
     )
 }
 
-function Finish({ answers, back }: { answers: Answers; back: () => void }) {
+function CopyAnswers({ answers }: { answers: Answers }) {
     const [msg, setMsg] = useState('')
     const [manual, setManual] = useState('')
     const box = useRef<HTMLTextAreaElement>(null)
@@ -202,6 +224,16 @@ function Finish({ answers, back }: { answers: Answers; back: () => void }) {
     }
 
     return (
+        <>
+            <button className="iv-go" onClick={copy} disabled={!answered}>내 답안 복사</button>
+            <p className="iv-warn" role="status">{msg}</p>
+            {manual && <textarea ref={box} className="iv-text iv-out" aria-label="복사할 내용" readOnly value={manual} />}
+        </>
+    )
+}
+
+function Finish({ answers, onList, back }: { answers: Answers; onList: () => void; back: () => void }) {
+    return (
         <div className="iv-step">
             <p className="iv-kicker">인터뷰 끝</p>
             <h2 className="iv-q" tabIndex={-1}>내 답안을 AI에게 보여 주세요</h2>
@@ -210,10 +242,42 @@ function Finish({ answers, back }: { answers: Answers; back: () => void }) {
                 <li>ChatGPT나 Gemini에 붙여 넣어요</li>
                 <li>AI가 보여 주는 특징 카드를 확인해요</li>
             </ol>
-            <button className="iv-go" onClick={copy} disabled={!answered}>내 답안 복사</button>
-            <p className="iv-warn" role="status">{msg}</p>
-            {manual && <textarea ref={box} className="iv-text iv-out" aria-label="복사할 내용" readOnly value={manual} />}
-            <div className="iv-nav"><button className="iv-back" onClick={back}>← 답 고치기</button></div>
+            <CopyAnswers answers={answers} />
+            <div className="iv-nav">
+                <button className="iv-back" onClick={back}>← 뒤로</button>
+                <button className="iv-back" onClick={onList}>내 답안 보기·고치기</button>
+            </div>
+        </div>
+    )
+}
+
+function Review({ answers, onFix, back }: { answers: Answers; onFix: (index: number) => void; back: () => void }) {
+    return (
+        <div className="iv-step">
+            <h2 className="iv-q" tabIndex={-1}>내 답안</h2>
+            <p className="iv-hint">고친 뒤에는 다시 복사해서 AI에게 붙여 넣어요.</p>
+            <CopyAnswers answers={answers} />
+            {CHAPTERS.map((chapter, c) => (
+                <section key={chapter} className="iv-sec">
+                    <h3>{chapter}</h3>
+                    <ul>
+                        {QUESTIONS.map((q, k) => {
+                            if (q.c !== c || q.t === 'ai') return null
+                            const value = answerValue(q, answers)
+                            return (
+                                <li key={q.n}>
+                                    <div>
+                                        <p className="iv-ask">{questionTitle(q, answers)}</p>
+                                        <p className={value ? 'iv-ans' : 'iv-ans none'}>{value || '(답 안 함)'}</p>
+                                    </div>
+                                    <button className="iv-back" data-fix={k} onClick={() => onFix(k)} aria-label={`${q.k} 고치기`}>고치기</button>
+                                </li>
+                            )
+                        })}
+                    </ul>
+                </section>
+            ))}
+            <div className="iv-nav"><button className="iv-back" onClick={back}>← 복사 안내 보기</button></div>
         </div>
     )
 }

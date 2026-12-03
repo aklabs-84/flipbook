@@ -6,7 +6,7 @@ import { useAuthStore } from '../store/authStore'
 import Character, { CHAR_VIEWBOX } from '../components/writer/Character'
 import LookEditor from '../components/writer/LookEditor'
 import Interview from '../components/writer/Interview'
-import { clearAnswers } from '../data/interview'
+import { QUESTIONS, clearAnswers, isDone, loadAnswers } from '../data/interview'
 import { DEFAULT_LOOK, SAMPLES, normalizeLook } from '../data/charParts'
 import { EVENT_MOOD, getTemper, moodLine } from '../lib/writerLook'
 import { GENRES, getGenre } from '../data/genres'
@@ -738,6 +738,9 @@ function SheetPanel({ toast, mood, onMood }: { toast: (m: string) => void; mood:
     const w = writer!
     const [interview, setInterview] = useState(false)
     const entryRef = useRef<HTMLButtonElement>(null)
+    const saved = loadAnswers()
+    const started = Object.keys(saved).length > 0
+    const finished = started && QUESTIONS.every((q) => isDone(q, saved))
     return (
         <>
             <p className="kicker">작가 설정서</p>
@@ -749,8 +752,8 @@ function SheetPanel({ toast, mood, onMood }: { toast: (m: string) => void; mood:
                 <dt>쓰지 않는 것</dt><dd>{w.persona.avoids || '-'}</dd>
             </dl>
             <div className="iv-entry">
-                <button ref={entryRef} className="linkbtn" onClick={() => setInterview(true)}>나를 닮은 AI 작가 인터뷰 하기</button>
-                <p className="note">질문에 골라 답하면, AI에게 보여 줄 내 답안이 만들어져요.</p>
+                <button ref={entryRef} className="linkbtn" onClick={() => setInterview(true)}>{finished ? '내 인터뷰 답안 보기·고치기' : started ? '인터뷰 이어서 하기' : '나를 닮은 AI 작가 인터뷰 하기'}</button>
+                <p className="note">{finished ? '답을 다시 보고, 고치고, 복사할 수 있어요.' : '질문에 골라 답하면, AI에게 보여 줄 내 답안이 만들어져요.'}</p>
             </div>
             {interview && <Interview look={normalizeLook(w.look)} temper={getTemper(w.persona)} onClose={() => { setInterview(false); requestAnimationFrame(() => entryRef.current?.focus()) }} />}
             <div className="dl"><dt>모습 꾸미기</dt>

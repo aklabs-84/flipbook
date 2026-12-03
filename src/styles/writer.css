@@ -347,6 +347,15 @@ to{transform:rotate(-12deg) scale(1);opacity:1}
 .wr .iv-entry{margin-top:18px;padding:14px 0 2px;border-top:2px dashed var(--line)}
 .wr .iv-entry .linkbtn{margin-top:0}
 .wr .iv-entry .note{margin-top:6px}
+.wr .iv-grid.review{grid-template-columns:minmax(0,720px);justify-content:center}
+.wr .iv-grid.review .iv-scene{display:none}
+.wr .iv-sec{margin-top:26px}
+.wr .iv-sec h3{font-family:'Black Han Sans','Gowun Dodum',sans-serif;font-weight:400;font-size:22px;margin:0;padding-bottom:6px;border-bottom:3px solid var(--ink)}
+.wr .iv-sec ul{list-style:none;margin:0;padding:0}
+.wr .iv-sec li{display:grid;grid-template-columns:minmax(0,1fr) auto;gap:12px;align-items:center;padding:12px 0;border-bottom:1px dashed var(--line)}
+.wr .iv-ask{margin:0;font-size:16px;line-height:1.6;color:var(--ink-2)}
+.wr .iv-ans{margin:2px 0 0;font-size:19px;line-height:1.7;white-space:pre-wrap}
+.wr .iv-ans.none{color:var(--ink-2)}
 @keyframes iv-drop{from{transform:translateY(-60px);opacity:0}}
 @keyframes iv-hop{40%{transform:translateY(-22px) scale(.96,1.05)}}
 @keyframes iv-in{from{opacity:0;transform:translateX(14px)}}
