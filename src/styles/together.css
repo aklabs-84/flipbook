@@ -48,7 +48,10 @@
 .tg .chat{flex:1;min-height:140px;overflow-y:auto;background:var(--paper);border:2px solid var(--line);border-radius:12px;padding:14px}
 .tg .msg{display:flex;gap:8px;margin:10px 0;align-items:flex-start}
 .tg .msg.me{flex-direction:row-reverse}
-.tg .bub{max-width:78%;padding:8px 12px;border-radius:12px;background:#F3E6CC;word-break:keep-all;overflow-wrap:anywhere}
+/* 폭 제한은 감싼 상자에 건다. 말풍선에 %로 걸면 글 길이만큼 줄어든 상자 기준이라 짧은 글도 줄이 바뀐다 */
+.tg .msg>div{max-width:90%;min-width:0;display:flex;flex-direction:column;align-items:flex-start}
+.tg .msg.me>div{align-items:flex-end}
+.tg .bub{max-width:100%;padding:8px 12px;border-radius:12px;background:#F3E6CC;word-break:keep-all;overflow-wrap:anywhere}
 .tg .msg.me .bub{background:var(--mustard)}
 .tg .msg .nm{font-size:13px;color:var(--mute)}
 .tg .msg.me .nm{text-align:right}
@@ -124,7 +127,6 @@
   .tg .cbtn{min-width:0;padding:10px 14px;font-size:16px}
   .tg .cmsg{min-width:120px;font-size:14px}
   .tg textarea{min-height:60px}
-  .tg .bub{max-width:84%}
   .tg .codein{font-size:26px}
 }
 
