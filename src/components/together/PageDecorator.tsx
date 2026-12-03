@@ -29,7 +29,7 @@ export default function PageDecorator({ code, token, me, lines, members, leader,
   async function pickBgm(f?: File) {
     if (!f) return
     if (!f.type.startsWith('audio/')) { setBgmMsg('음악 파일(mp3 등)을 골라 주세요.'); return }
-    if (f.size > 1.5 * 1024 * 1024) { setBgmMsg('음악이 너무 커요. 1.5MB 이하로 골라 주세요. (짧은 배경음악이 좋아요)'); return }
+    if (f.size > 5 * 1024 * 1024) { setBgmMsg('음악이 너무 커요. 5MB 이하로 골라 주세요.'); return }
     setBgmBusy(true); setBgmMsg('')
     try {
       await bgmSave(code, token, f.name.replace(/\.[^.]+$/, ''), await fileToDataUrl(f))
@@ -140,7 +140,7 @@ export default function PageDecorator({ code, token, me, lines, members, leader,
             <button className="btn ghost sm" type="button" disabled={bgmBusy} onClick={() => bgmRef.current?.click()}>{bgmBusy ? '올리는 중…' : '🎵 책 음악 고르기'}</button>
             {bgmName && <button className="btn ghost sm" type="button" disabled={bgmBusy} onClick={() => void clearBgm()}>음악 빼기</button>}
             <input ref={bgmRef} type="file" accept="audio/*" hidden onChange={e => void pickBgm(e.target.files?.[0])} />
-            <div className="pd-note">👑 나는 방 대표예요! 우리 책에 깔릴 음악을 골라요. 저작권이 없는 음악만 써요. (1.5MB 이하)</div>
+            <div className="pd-note">👑 나는 방 대표예요! 우리 책에 깔릴 음악을 골라요. 저작권이 없는 음악만 써요. (5MB 이하)</div>
           </>
         ) : (
           <div className="pd-note">음악은 방 대표{leader !== null ? ` (${members.find(m => m.seq === leader)?.nickname ?? ''})` : ''} 친구만 고를 수 있어요.</div>
