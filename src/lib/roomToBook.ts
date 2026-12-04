@@ -1,6 +1,10 @@
 import { supabase } from './supabase'
 import { uploadMedia } from '../services/storageService'
 import type { TeacherLine, PageData } from './relay'
+import type { Motion } from './motion'
+
+// motion 은 그림 움직임을 가져오지 못했으면 undefined (이때는 책의 움직임을 건드리지 않음)
+export type BookPage = PageData & { motion?: Motion | null }
 
 // 글자(data URL)로 저장된 그림을 파일로 바꿔 올린다
 async function uploadDataUrl(dataUrl: string, folder: string): Promise<string> {
@@ -20,7 +24,7 @@ function sigOf(img: string | null, font: number): string {
 export interface SendResult { bookId: string; lastLine: number; added: number; filled: number }
 
 export async function sendRoomToBook(
-  userId: string, title: string, lines: TeacherLine[], pages: PageData[],
+  userId: string, title: string, lines: TeacherLine[], pages: BookPage[],
   append?: { bookId: string; afterLine: number },
 ): Promise<SendResult> {
   const all = lines.filter(l => !l.sys && !l.hidden)
@@ -36,13 +40,22 @@ export async function sendRoomToBook(
       const hit = (old ?? []).find(o => (o.text_layers as { content?: string } | null)?.content === l.t)
       if (!hit) continue
       const tl = (hit.text_layers ?? {}) as Record<string, unknown>
-      if (tl.imgSig === sig) continue
-      if (tl.imgSig === undefined && !hit.media_url && !pd?.img) continue
+      // 방에서 움직임이 바뀐 쪽만 고친다 (roomMo = 지난번에 방에서 가져온 값. 선생님이 책에서 따로 정한 움직임은 지킴)
+      const mo = pd?.motion
+      const moChanged = mo !== undefined && mo !== (tl.roomMo ?? null)
+      const imgSame = tl.imgSig === sig || (tl.imgSig === undefined && !hit.media_url && !pd?.img)
+      if (imgSame) {
+        if (moChanged) {
+          const { error: me } = await supabase.from('pages').update({ text_layers: { ...tl, motion: mo, roomMo: mo } }).eq('id', hit.id)
+          if (!me) { filled++; tl.motion = mo; tl.roomMo = mo }
+        }
+        continue
+      }
       try {
         const url = pd?.img ? await uploadDataUrl(pd.img, userId) : null
         const { error: ue } = await supabase.from('pages').update({
           media_url: url, media_type: url ? 'image' : null,
-          text_layers: { ...tl, fontSize: pd?.font ?? 22, imgSig: sig },
+          text_layers: { ...tl, fontSize: pd?.font ?? 22, imgSig: sig, ...(moChanged ? { motion: mo, roomMo: mo } : {}) },
         }).eq('id', hit.id)
         if (!ue) { filled++; tl.imgSig = sig }
       } catch { /* 한 장 실패해도 계속 */ }
@@ -81,7 +94,7 @@ export async function sendRoomToBook(
     rows.push({
       book_id: bookId,
       page_number: start + i + 1,
-      text_layers: { content: l.t, imageFit: 'contain', fontSize: p?.font ?? 22, imgSig: sigOf(p?.img ?? null, p?.font ?? 22) },
+      text_layers: { content: l.t, imageFit: 'contain', fontSize: p?.font ?? 22, imgSig: sigOf(p?.img ?? null, p?.font ?? 22), ...(p?.motion && mediaUrl ? { motion: p.motion, roomMo: p.motion } : {}) },
       layout_preset: 'full',
       media_url: mediaUrl,
       media_type: mediaUrl ? ('image' as const) : null,

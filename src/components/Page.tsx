@@ -3,6 +3,8 @@ import { Database } from '../types/supabase'
 import FabricCanvas from './FabricCanvas'
 import { useEditorStore } from '../store/editorStore'
 import { DrawingPad, DrawingOverlay, readDrawing, withDrawing, type Drawing } from './DrawingPad'
+import { MotionButton } from './MotionPicker'
+import { readMotion, motionClass } from '../lib/motion'
 import { CaptionBand, CaptionPad, CAPTION_BAND, captionLayout, readCaption, readCaptionStyle, withCaption } from './Caption'
 
 type PageData = Database['public']['Tables']['pages']['Row']
@@ -57,6 +59,7 @@ const Page = forwardRef<HTMLDivElement, PageProps>(({
     const { activeTool, brushColor, brushWidth, setSelectedLayer, setActiveTool } = useEditorStore()
     const [padOpen, setPadOpen] = useState(false)
     const drawing = readDrawing(page.text_layers)
+    const motion = readMotion(page.text_layers)
     const [captionOpen, setCaptionOpen] = useState(false)
     const caption = readCaption(page.text_layers)
     const captionStyle = readCaptionStyle(page.text_layers)
@@ -134,7 +137,8 @@ const Page = forwardRef<HTMLDivElement, PageProps>(({
 
             {/* 손그림 (글·사진 위에 얹힘) */}
             <div className="absolute inset-0 z-[15] pointer-events-none">
-                <DrawingOverlay drawing={drawing} />
+                {/* 움직임은 얹은 손그림에만 (쪽 원본 그림은 움직이지 않음) */}
+                <div className={`absolute inset-0 ${motionClass(motion)}`}><DrawingOverlay drawing={drawing} /></div>
             </div>
             </div>
 
@@ -163,6 +167,15 @@ const Page = forwardRef<HTMLDivElement, PageProps>(({
                     >
                         {drawing ? '✏ 그림 고치기' : '✏ 그리기'}
                     </button>
+                    {drawing && (
+                        <MotionButton
+                            value={motion}
+                            onChange={(m) => {
+                                const base = page.text_layers && typeof page.text_layers === 'object' && !Array.isArray(page.text_layers) ? page.text_layers : {}
+                                onUpdateLayers(page.id, { ...(base as Record<string, unknown>), motion: m })
+                            }}
+                        />
+                    )}
                 </div>
             )}
             {captionOpen && (

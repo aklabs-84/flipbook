@@ -67,3 +67,49 @@ body {
 .book-locked .stf__item {
   z-index: 100 !important;
 }
+/* 그림 움직임 (lib/motion.ts) */
+.mo-sway { animation: mo-sway 2.4s ease-in-out infinite; transform-origin: 50% 85%; }
+.mo-float { animation: mo-float 3s ease-in-out infinite; }
+.mo-bounce { animation: mo-bounce 1.3s ease-in-out infinite; }
+.mo-twinkle { animation: mo-twinkle 1.8s ease-in-out infinite; }
+
+@keyframes mo-sway { 0%, 100% { transform: rotate(-3deg); } 50% { transform: rotate(3deg); } }
+@keyframes mo-float { 0%, 100% { transform: translateY(2%); } 50% { transform: translateY(-3%); } }
+@keyframes mo-bounce {
+  0%, 55%, 100% { transform: translateY(0) scale(1); }
+  70% { transform: translateY(-5%) scale(1); }
+  85% { transform: translateY(0) scale(1.02, 0.97); }
+}
+@keyframes mo-twinkle {
+  0%, 100% { filter: brightness(1) saturate(1); transform: scale(1); }
+  50% { filter: brightness(1.2) saturate(1.25); transform: scale(1.025); }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .mo-sway, .mo-float, .mo-bounce, .mo-twinkle { animation: none; }
+}
+@media print {
+  .mo-sway, .mo-float, .mo-bounce, .mo-twinkle { animation: none !important; }
+}
+
+/* 움직임 고르기 줄 */
+.mo-pick { display: flex; flex-wrap: wrap; justify-content: center; gap: 6px; }
+.mo-pick button {
+  min-height: 44px; padding: 0 12px; border-radius: 10px; border: 2px solid #d6d3d1;
+  background: #fff; color: #44403c; font-size: 15px; font-weight: 600; cursor: pointer;
+}
+.mo-pick button:hover { border-color: #a8a29e; }
+.mo-pick button.on { background: #44403c; border-color: #44403c; color: #fff; }
+
+/* 편집 화면의 [✨ 움직임] 버튼 */
+.mo-drop { position: relative; }
+.mo-open {
+  min-height: 44px; padding: 0 14px; border-radius: 12px; border: 2px solid var(--brand-purple);
+  background: rgba(255,255,255,.92); color: var(--brand-purple); font-size: 14px; font-weight: 700;
+  white-space: nowrap; box-shadow: 0 1px 3px rgba(0,0,0,.15); cursor: pointer;
+}
+.mo-open:hover { background: var(--brand-purple); color: #fff; }
+.mo-panel {
+  position: absolute; top: calc(100% + 6px); right: 0; flex-direction: column; width: 132px;
+  background: #fff; padding: 8px; border-radius: 12px; box-shadow: 0 8px 24px rgba(0,0,0,.22);
+}

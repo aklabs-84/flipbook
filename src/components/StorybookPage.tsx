@@ -2,6 +2,8 @@ import React, { useState, useEffect, useRef } from 'react'
 import { Upload, Play, Loader2 } from 'lucide-react'
 import { useBookStore } from '../store/bookStore'
 import { DrawingPad, DrawingOverlay, readDrawing, withDrawing, type Drawing } from './DrawingPad'
+import { MotionButton } from './MotionPicker'
+import { readMotion, motionClass, type Motion } from '../lib/motion'
 // @ts-ignore
 import { Database } from '../types/supabase'
 
@@ -33,6 +35,7 @@ export const StorybookPage: React.FC<StorybookPageProps> = ({ page, isEditing, m
 
     // 손그림: 그림 데이터는 text_layers.drawing 에 있고, 글을 저장할 때도 그대로 함께 저장해야 사라지지 않는다
     const drawing = readDrawing(page.text_layers)
+    const motion = readMotion(page.text_layers)
     const imgAreaRef = useRef<HTMLDivElement>(null)
     const [pad, setPad] = useState<{ aspect: number } | null>(null)
     const openPad = (e: React.MouseEvent) => {
@@ -41,7 +44,7 @@ export const StorybookPage: React.FC<StorybookPageProps> = ({ page, isEditing, m
         setPad({ aspect: r && r.width > 0 && r.height > 0 ? r.width / r.height : 0.75 })
     }
     const finishPad = (d: Drawing | null) => {
-        const next = { content: text, type: 'text', imageFit, fontSize, ...withDrawing(null, d) }
+        const next = { content: text, type: 'text', imageFit, fontSize, motion, ...withDrawing(null, d) }
         if (onPageUpdate) onPageUpdate(page.id, next)
         else { updatePage(page.id, { text_layers: next }); savePageChanges(page.id, { text_layers: next }) }
         setPad(null)
@@ -156,7 +159,7 @@ export const StorybookPage: React.FC<StorybookPageProps> = ({ page, isEditing, m
 
         // Auto-save logic could go here (debounce)
         // For now, we update store state immediately
-        const newLayerData = { content: newText, type: 'text', imageFit, fontSize, drawing }
+        const newLayerData = { content: newText, type: 'text', imageFit, fontSize, drawing, motion }
 
         if (onPageUpdate) {
             onPageUpdate(page.id, newLayerData)
@@ -168,7 +171,7 @@ export const StorybookPage: React.FC<StorybookPageProps> = ({ page, isEditing, m
     const handleFontSizeChange = (delta: number) => {
         const newSize = Math.max(12, Math.min(60, fontSize + delta))
         setFontSize(newSize)
-        const newLayerData = { content: text, type: 'text', imageFit, fontSize: newSize, drawing }
+        const newLayerData = { content: text, type: 'text', imageFit, fontSize: newSize, drawing, motion }
 
         if (onPageUpdate) {
             onPageUpdate(page.id, newLayerData)
@@ -178,10 +181,16 @@ export const StorybookPage: React.FC<StorybookPageProps> = ({ page, isEditing, m
         }
     }
 
+    const handleMotionChange = (m: Motion | null) => {
+        const newLayerData = { content: text, type: 'text', imageFit, fontSize, drawing, motion: m }
+        if (onPageUpdate) onPageUpdate(page.id, newLayerData)
+        else { updatePage(page.id, { text_layers: newLayerData }); savePageChanges(page.id, { text_layers: newLayerData }) }
+    }
+
     const handleBlur = () => {
         setIsFocused(false) // Exit focus mode
         // Save on blur
-        const newLayerData = { content: text, type: 'text', imageFit, fontSize, drawing }
+        const newLayerData = { content: text, type: 'text', imageFit, fontSize, drawing, motion }
 
         if (onPageUpdate) {
             onPageUpdate(page.id, newLayerData)
@@ -223,6 +232,9 @@ export const StorybookPage: React.FC<StorybookPageProps> = ({ page, isEditing, m
             {/* Image Area - Show if mode is image or both */}
             {(mode === 'image' || mode === 'both') && (
                 <div ref={imgAreaRef} className={`${mode === 'both' ? 'w-1/2 border-r' : 'w-full'} h-full border-gray-100 relative bg-gray-50 flex items-center justify-center group`}>
+                    {/* 움직임은 넣은 그림과 손그림이 함께 */}
+                    <div className="absolute inset-0 overflow-hidden">
+                    <div className={`absolute inset-0 flex items-center justify-center ${imageUrl || drawing ? motionClass(motion) : ''}`}>
                     {isUploading ? (
                         <div className="flex flex-col items-center justify-center gap-2 text-brand-purple animate-pulse">
                             <Loader2 className="w-8 h-8 animate-spin" />
@@ -242,18 +254,23 @@ export const StorybookPage: React.FC<StorybookPageProps> = ({ page, isEditing, m
                     )}
 
                     <div className="absolute inset-0 pointer-events-none"><DrawingOverlay drawing={drawing} /></div>
+                    </div>
+                    </div>
 
                     {!isUploading && isEditing && (
+                        <div className="absolute top-3 right-3 z-30 flex flex-wrap justify-end gap-2">
                         <button
                             type="button"
                             onClick={openPad}
                             onMouseDown={(e) => e.stopPropagation()}
                             onTouchStart={(e) => e.stopPropagation()}
-                            className="absolute top-3 right-3 z-30 min-h-[44px] px-4 rounded-xl bg-white/90 border-2 border-brand-purple text-brand-purple font-bold text-sm shadow hover:bg-brand-purple hover:text-white transition"
+                            className="min-h-[44px] px-4 rounded-xl bg-white/90 border-2 border-brand-purple text-brand-purple font-bold text-sm shadow hover:bg-brand-purple hover:text-white transition"
                             aria-label="이 쪽에 그림 그리기"
                         >
                             {drawing ? '✏ 그림 고치기' : '✏ 그리기'}
                         </button>
+                        {(imageUrl || drawing) && <MotionButton value={motion} onChange={handleMotionChange} />}
+                        </div>
                     )}
                     {pad && (
                         <DrawingPad initial={drawing} aspect={pad.aspect} onCancel={() => setPad(null)} onDone={finishPad} />

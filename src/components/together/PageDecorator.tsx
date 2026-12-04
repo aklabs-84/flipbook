@@ -1,7 +1,10 @@
 import { useEffect, useRef, useState } from 'react'
 import { useAsk } from './useAsk'
+import DrawBoard from './DrawBoard'
+import MotionPicker from '../MotionPicker'
+import { asMotion, motionClass, type Motion } from '../../lib/motion'
 import {
-  pagesGet, pageSave, shrinkImage, bgOf, emojiOf, bgmSave, fileToDataUrl,
+  motionsGet, motionSave, pagesGet, pageSave, shrinkImage, bgOf, emojiOf, bgmSave, fileToDataUrl,
   type RelayLine, type RelayMember, type PageData,
 } from '../../lib/relay'
 
@@ -18,8 +21,6 @@ interface Props {
 }
 
 interface Draft { img: string | null; font: number; dirty: boolean }
-
-const COLORS = ['#4A3228', '#E8553E', '#F7C844', '#66A844', '#2E7DBF', '#8A6BBE', '#FFFFFF']
 
 export default function PageDecorator({ code, token, me, lines, members, leader, bgmName, onRefreshLines, onBack }: Props) {
   const bgmRef = useRef<HTMLInputElement>(null)
@@ -53,6 +54,10 @@ export default function PageDecorator({ code, token, me, lines, members, leader,
   const sinceRef = useRef<string | null>(null)
   const fileRef = useRef<HTMLInputElement>(null)
   const { ask, box } = useAsk()
+  // 움직임: 서버에 저장된 것(motions)과 아직 저장 안 한 것(moEdit)을 따로 둔다
+  const [motions, setMotions] = useState<Record<number, Motion | null>>({})
+  const [moEdit, setMoEdit] = useState<Record<number, Motion | null>>({})
+  const [moReady, setMoReady] = useState(false)
 
   function applyPages(ps: PageData[]) {
     setDrafts(old => {
@@ -65,10 +70,20 @@ export default function PageDecorator({ code, token, me, lines, members, leader,
     })
   }
 
+  // 움직임 기능이 서버에 아직 없으면 고르기 줄만 숨기고 나머지는 그대로 쓴다
+  async function loadMotions() {
+    try {
+      const rows = await motionsGet(code, token)
+      setMotions(Object.fromEntries(rows.map(x => [x.seq, asMotion(x.motion)])))
+      setMoReady(true)
+    } catch { /* 넘어감 */ }
+  }
+
   async function loadPages() {
     const r = await pagesGet(code, token, sinceRef.current)
     sinceRef.current = r.now
     applyPages(r.pages)
+    await loadMotions()
     return r.pages.length
   }
 
@@ -92,6 +107,22 @@ export default function PageDecorator({ code, token, me, lines, members, leader,
   const mine = !!cur && cur.w === me
   const d: Draft = (cur && drafts[cur.seq]) || { img: null, font: 22, dirty: false }
 
+  const moDirty = !!cur && cur.seq in moEdit
+  const mo: Motion | null = !cur ? null : moDirty ? moEdit[cur.seq] : motions[cur.seq] ?? null
+  const dirty = d.dirty || moDirty
+
+  function pickMotion(m: Motion | null) {
+    if (!cur) return
+    const seq = cur.seq
+    setMoEdit(old => {
+      const next = { ...old }
+      if ((motions[seq] ?? null) === m) delete next[seq]
+      else next[seq] = m
+      return next
+    })
+    setMsg('')
+  }
+
   function patch(p: Partial<Draft>) {
     if (!cur) return
     setDrafts(old => ({ ...old, [cur.seq]: { ...(old[cur.seq] ?? { img: null, font: 22 }), ...p, dirty: true } as Draft }))
@@ -109,15 +140,24 @@ export default function PageDecorator({ code, token, me, lines, members, leader,
     if (!cur) return
     setBusy(true); setMsg('')
     try {
-      await pageSave(code, token, cur.seq, d.img, d.font)
-      setDrafts(old => ({ ...old, [cur.seq]: { ...d, dirty: false } }))
+      const seq = cur.seq
+      // 움직임만 바꿨을 때는 그림을 다시 보내지 않는다
+      if (d.dirty) {
+        await pageSave(code, token, seq, d.img, d.font)
+        setDrafts(old => ({ ...old, [seq]: { ...d, dirty: false } }))
+      }
+      if (moDirty) {
+        await motionSave(code, token, seq, mo)
+        setMotions(old => ({ ...old, [seq]: mo }))
+        setMoEdit(old => { const next = { ...old }; delete next[seq]; return next })
+      }
       setMsg('저장했어요! 👍')
     } catch (e) { setMsg(e instanceof Error ? e.message : '저장하지 못했어요. 다시 눌러 봐요.') }
     finally { setBusy(false) }
   }
 
   function leave() {
-    if (Object.values(drafts).some(x => x.dirty)) { ask('저장하지 않은 쪽이 있어요. 그래도 나갈까요?', onBack); return }
+    if (Object.keys(moEdit).length > 0 || Object.values(drafts).some(x => x.dirty)) { ask('저장하지 않은 쪽이 있어요. 그래도 나갈까요?', onBack); return }
     onBack()
   }
 
@@ -167,7 +207,7 @@ export default function PageDecorator({ code, token, me, lines, members, leader,
 
           <div className="pd-page">
             <div className="art">
-              {d.img ? <img src={d.img} alt={`${sel + 1}쪽 그림`} />
+              {d.img ? <img src={d.img} alt={`${sel + 1}쪽 그림`} className={motionClass(mo)} />
                 : <div className="none">{mine ? <>📷 여기에 그림을<br />넣어 주세요</> : '아직 그림이 없어요'}</div>}
             </div>
             <div className="tx" style={{ fontSize: d.font }}>{cur?.t}</div>
@@ -179,6 +219,12 @@ export default function PageDecorator({ code, token, me, lines, members, leader,
 
           {mine && (
             <>
+              {moReady && d.img && (
+                <>
+                  <div className="pd-note">✨ 그림이 어떻게 움직일까요?</div>
+                  <MotionPicker value={mo} onChange={pickMotion} />
+                </>
+              )}
               <div className="pd-tools">
                 <button className="btn" type="button" disabled={busy} onClick={() => fileRef.current?.click()}>📷 종이 그림 사진 올리기</button>
                 <button className="btn ghost" type="button" disabled={busy} onClick={() => setDrawing(true)}>🖍️ 화면에서 그리기</button>
@@ -187,9 +233,9 @@ export default function PageDecorator({ code, token, me, lines, members, leader,
                   <span>글자 크기 {d.font}</span>
                   <button type="button" aria-label="글자 크게" onClick={() => patch({ font: Math.min(60, d.font + 2) })}>A+</button>
                 </div>
-                {d.img && <button className="btn ghost sm" type="button" onClick={() => patch({ img: null })}>그림 지우기</button>}
-                <button className="btn red save" type="button" disabled={busy || !d.dirty} onClick={() => void save()}>
-                  {busy ? '잠깐만요…' : d.dirty ? '💾 이 쪽 저장' : '✔ 저장됨'}
+                {d.img && <button className="btn ghost sm" type="button" onClick={() => { patch({ img: null }); pickMotion(null) }}>그림 지우기</button>}
+                <button className="btn red save" type="button" disabled={busy || !dirty} onClick={() => void save()}>
+                  {busy ? '잠깐만요…' : dirty ? '💾 이 쪽 저장' : '✔ 저장됨'}
                 </button>
               </div>
               <input ref={fileRef} type="file" accept="image/*" hidden onChange={e => void onFile(e.target.files?.[0])} />
@@ -214,85 +260,6 @@ export default function PageDecorator({ code, token, me, lines, members, leader,
           }}
         />
       )}
-    </div>
-  )
-}
-
-function DrawBoard({ onCancel, onDone }: { onCancel: () => void; onDone: (c: HTMLCanvasElement) => void }) {
-  const cv = useRef<HTMLCanvasElement>(null)
-  const [color, setColor] = useState(COLORS[0])
-  const [size, setSize] = useState(6)
-  const [erase, setErase] = useState(false)
-  const last = useRef<{ x: number; y: number } | null>(null)
-  const hist = useRef<ImageData[]>([])
-
-  useEffect(() => {
-    const c = cv.current
-    if (!c) return
-    const g = c.getContext('2d')
-    if (g) { g.fillStyle = '#fff'; g.fillRect(0, 0, c.width, c.height) }
-  }, [])
-
-  function pos(e: React.PointerEvent) {
-    const c = cv.current!
-    const r = c.getBoundingClientRect()
-    return { x: (e.clientX - r.left) * (c.width / r.width), y: (e.clientY - r.top) * (c.height / r.height) }
-  }
-  function down(e: React.PointerEvent) {
-    const c = cv.current!, g = c.getContext('2d')!
-    if (hist.current.length > 15) hist.current.shift()
-    hist.current.push(g.getImageData(0, 0, c.width, c.height))
-    c.setPointerCapture(e.pointerId)
-    last.current = pos(e)
-    stroke(last.current, last.current)
-  }
-  function stroke(a: { x: number; y: number }, b: { x: number; y: number }) {
-    const g = cv.current!.getContext('2d')!
-    g.strokeStyle = erase ? '#fff' : color
-    g.lineWidth = erase ? size * 3 : size
-    g.lineCap = 'round'; g.lineJoin = 'round'
-    g.beginPath(); g.moveTo(a.x, a.y); g.lineTo(b.x, b.y); g.stroke()
-  }
-  function move(e: React.PointerEvent) {
-    if (!last.current) return
-    const p = pos(e)
-    stroke(last.current, p)
-    last.current = p
-  }
-  function up() { last.current = null }
-  function undo() {
-    const c = cv.current!, g = c.getContext('2d')!
-    const h = hist.current.pop()
-    if (h) g.putImageData(h, 0, 0)
-  }
-  function clear() {
-    const c = cv.current!, g = c.getContext('2d')!
-    hist.current.push(g.getImageData(0, 0, c.width, c.height))
-    g.fillStyle = '#fff'; g.fillRect(0, 0, c.width, c.height)
-  }
-
-  return (
-    <div className="pd-draw" role="dialog" aria-label="그리기">
-      <div className="box">
-        <canvas ref={cv} width={480} height={640}
-          onPointerDown={down} onPointerMove={move} onPointerUp={up} onPointerCancel={up} />
-        <div className="pd-colors">
-          {COLORS.map(c => (
-            <button key={c} type="button" aria-label={`색 ${c}`} className={!erase && color === c ? 'on' : ''}
-              style={{ background: c }} onClick={() => { setColor(c); setErase(false) }} />
-          ))}
-          <button type="button" className={`er${erase ? ' on' : ''}`} onClick={() => setErase(!erase)}>🧽 지우개</button>
-        </div>
-        <div className="pd-colors">
-          <label>굵기 <input type="range" min={2} max={20} value={size} onChange={e => setSize(Number(e.target.value))} /></label>
-          <button type="button" className="er" onClick={undo}>↩ 되돌리기</button>
-          <button type="button" className="er" onClick={clear}>전체 지우기</button>
-        </div>
-        <div className="row" style={{ marginTop: 10 }}>
-          <button className="btn" type="button" onClick={() => onDone(cv.current!)}>✔ 그림 넣기</button>
-          <button className="btn ghost" type="button" onClick={onCancel}>취소</button>
-        </div>
-      </div>
     </div>
   )
 }

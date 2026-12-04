@@ -112,6 +112,15 @@ export const pagesGet = (code: string, token: string, since: string | null) =>
 export const teacherPages = (tc: string, code: string) =>
   call<PageData[]>('wr_pages_teacher', { p_teacher_code: tc, p_code: code })
 
+// 그림 움직임 (docs/sql/writer-room-motion.sql 을 실행해야 동작. 없으면 부르는 쪽에서 조용히 넘어감)
+export interface PageMotion { seq: number; motion: string }
+export const motionSave = (code: string, token: string, seq: number, motion: string | null) =>
+  call<null>('wr_motion_save', { p_code: code, p_token: token, p_seq: seq, p_motion: motion })
+export const motionsGet = (code: string, token: string) =>
+  call<PageMotion[]>('wr_motion_get', { p_code: code, p_token: token })
+export const teacherMotions = (tc: string, code: string) =>
+  call<PageMotion[]>('wr_motion_teacher', { p_teacher_code: tc, p_code: code })
+
 // 사진을 작게 줄여 글자(data URL)로 바꾼다. 150,000자 한도 안에 들도록 줄여 간다
 export async function shrinkImage(src: Blob | HTMLCanvasElement): Promise<string> {
   let bmp: CanvasImageSource & { width: number; height: number }

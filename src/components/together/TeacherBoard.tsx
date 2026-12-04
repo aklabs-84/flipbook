@@ -1,11 +1,12 @@
 import { Fragment, useEffect, useState } from 'react'
 import {
-  teacherOverview, teacherCreateRoom, teacherRoom, teacherHide, teacherClose, teacherDeleteRoom, teacherReopen, teacherPages, teacherMembers, teacherRelease, teacherSetTurn, teacherSetBook, teacherSetSent, teacherGetSent, amTeacher, teacherSetLeader, teacherBgm, teacherBgmSynced,
+  teacherOverview, teacherCreateRoom, teacherRoom, teacherHide, teacherClose, teacherDeleteRoom, teacherReopen, teacherPages, teacherMembers, teacherRelease, teacherSetTurn, teacherSetBook, teacherSetSent, teacherGetSent, amTeacher, teacherSetLeader, teacherBgm, teacherBgmSynced, teacherMotions,
   type TeacherMember, TeacherRoomSummary, type TeacherLine, type RelayMode,
 } from '../../lib/relay'
 import { uploadMedia } from '../../services/storageService'
 import { sendRoomToBook, type SendResult } from '../../lib/roomToBook'
 import { supabase } from '../../lib/supabase'
+import { asMotion } from '../../lib/motion'
 import { useAuthStore } from '../../store/authStore'
 import { useAsk } from './useAsk'
 
@@ -133,7 +134,10 @@ export default function TeacherBoard({ onBack }: { onBack: () => void }) {
     if (append) { setBookId(append.bookId); setSentCode(r.code) }
     const res = await run(async () => {
       const ls = await teacherRoom(tc, r.code)
-      const ps = await teacherPages(tc, r.code)
+      const raw = await teacherPages(tc, r.code)
+      // 움직임을 못 가져와도 책 보내기는 계속한다
+      const mos = await teacherMotions(tc, r.code).catch(() => null)
+      const ps = mos ? raw.map(p => ({ ...p, motion: asMotion(mos.find(m => m.seq === p.seq)?.motion) })) : raw
       const out: SendResult = await sendRoomToBook(user.id, r.name, ls, ps, append)
       await teacherSetSent(tc, r.code, out.bookId, out.lastLine)
       const bgmDone = await syncBgm(r.code, out.bookId, !append)
