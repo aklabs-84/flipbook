@@ -1,6 +1,6 @@
 import { create } from 'zustand'
 import { Database } from '../types/supabase'
-import { supabase } from '../lib/supabase'
+import { supabase, publicSupabase } from '../lib/supabase'
 
 type Page = Database['public']['Tables']['pages']['Row']
 type BookRow = Database['public']['Tables']['books']['Row']
@@ -152,15 +152,20 @@ export const useBookStore = create<BookState>((set, get) => ({
     },
 
     fetchPublicBooks: async () => {
-        const { data, error } = await supabase
+        // 로그인 상태와 상관없는 공개 통로를 쓰고, 10초 넘게 답이 없으면 멈춘다
+        const controller = new AbortController()
+        const timer = setTimeout(() => controller.abort(), 10000)
+        const { data, error } = await publicSupabase
             .from('books')
             .select('*')
             .eq('is_public', true)
             .order('created_at', { ascending: false })
+            .abortSignal(controller.signal)
+        clearTimeout(timer)
 
         if (error) {
             console.error('Error fetching public books:', error)
-            return []
+            throw error // 빈 목록으로 숨기지 않고, 화면에서 "다시 불러오기"를 보여준다
         }
         return data || []
     },

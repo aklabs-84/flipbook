@@ -1,4 +1,4 @@
-import { useEffect, useState } from 'react'
+import { useCallback, useEffect, useState } from 'react'
 import { Link } from 'react-router-dom'
 import { useBookStore } from '../store/bookStore'
 // @ts-ignore
@@ -10,13 +10,20 @@ export default function Gallery() {
     const { fetchPublicBooks } = useBookStore()
     const [books, setBooks] = useState<BookRow[]>([])
     const [loading, setLoading] = useState(true)
+    const [failed, setFailed] = useState(false)
+
+    const loadBooks = useCallback(() => {
+        setLoading(true)
+        setFailed(false)
+        fetchPublicBooks()
+            .then(setBooks)
+            .catch(() => setFailed(true))
+            .finally(() => setLoading(false))
+    }, [fetchPublicBooks])
 
     useEffect(() => {
-        fetchPublicBooks().then(data => {
-            setBooks(data)
-            setLoading(false)
-        })
-    }, [fetchPublicBooks])
+        loadBooks()
+    }, [loadBooks])
 
     return (
         <div className="min-h-screen bg-white pt-24 sm:pt-32 pb-20 px-4 sm:px-8 font-sans text-earth-brown">
@@ -47,6 +54,17 @@ export default function Gallery() {
                 {loading ? (
                     <div className="flex justify-center py-20">
                         <div className="animate-spin w-12 h-12 border-4 border-mustard-yellow/30 border-t-mustard-yellow rounded-full"></div>
+                    </div>
+                ) : failed ? (
+                    <div className="text-center py-20 bg-warm-cream/30 rounded-[2rem] border-2 border-dashed border-earth-brown/10">
+                        <h3 className="text-xl font-bold text-earth-brown mb-6">작품을 불러오지 못했어요</h3>
+                        <button
+                            type="button"
+                            onClick={loadBooks}
+                            className="px-8 py-3 rounded-xl bg-mustard-yellow text-earth-brown text-lg font-bold shadow-md hover:bg-carrot-orange hover:text-white transition-colors"
+                        >
+                            다시 불러오기
+                        </button>
                     </div>
                 ) : books.length === 0 ? (
                     <div className="text-center py-20 bg-warm-cream/30 rounded-[2rem] border-2 border-dashed border-earth-brown/10">
