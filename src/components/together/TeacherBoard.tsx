@@ -35,7 +35,7 @@ export default function TeacherBoard({ onBack }: { onBack: () => void }) {
   const [turnName, setTurnName] = useState<Record<string, string>>({})
 
   async function run<T>(f: () => Promise<T>): Promise<T | undefined> {
-    setBusy(true); setErr('')
+    setBusy(true); setErr(''); setInfo('')
     try { return await f() }
     catch (e) { setErr(e instanceof Error ? e.message : '잠시 후 다시 해 보세요'); return undefined }
     finally { setBusy(false) }
@@ -146,7 +146,7 @@ export default function TeacherBoard({ onBack }: { onBack: () => void }) {
     if (res) {
       setBookId(res.bookId); setSentCode(r.code)
       const bg = res.bgmDone ? ' 🎵 책 음악도 붙였어요.' : ''
-      if (append && res.added === 0 && res.filled === 0 && !res.bgmDone) { setInfo('새로 붙일 이야기도, 바뀐 그림도 없어요. 이미 만든 책을 열거나 학생들에게 보여 줄 수 있어요 👉 오른쪽 [책 만들기]'); return }
+      if (append && res.added === 0 && res.filled === 0 && !res.bgmDone) { setInfo('새로 붙일 이야기도, 바뀐 그림도 없어요. 이미 만든 책을 열거나 학생들에게 보여 줄 수 있어요 👉 [📚 책 만들기]'); return }
       setInfo((append ? `기존 책에 새 쪽 ${res.added}개를 붙이고, 바뀐 그림 ${res.filled}장을 고쳤어요! [만든 책 열기]로 확인해 보세요.` : '플립북을 만들었어요! [만든 책 열기]로 이어서 꾸밀 수 있어요.') + bg)
     }
   }
@@ -263,8 +263,12 @@ export default function TeacherBoard({ onBack }: { onBack: () => void }) {
       </div>
 
       {box}
-      {err && <div className="err" role="alert">{err}</div>}
-      {info && !err && <div className="cmsg good" style={{ marginBottom: 8 }}>{info}</div>}
+      {(busy || err || info) && (
+        <div className={`toast${busy ? ' wait' : err ? ' bad' : ''}`} role={err ? 'alert' : 'status'}>
+          <span>{busy ? '⏳ 하는 중이에요…' : err || info}</span>
+          {!busy && <button type="button" aria-label="알림 닫기" onClick={() => { setErr(''); setInfo('') }}>✕</button>}
+        </div>
+      )}
 
       <div className="row" style={{ marginBottom: 10 }}>
         <button className="cbtn" type="button" onClick={() => void refresh()} disabled={busy}>{busy ? '가져오는 중…' : '🔄 모든 방 새로 확인'}</button>

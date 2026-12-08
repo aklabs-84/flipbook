@@ -103,7 +103,7 @@ export default function DrawBoard({ onCancel, onDone }: { onCancel: () => void; 
           <button type="button" className="er" onClick={clear}>전체 지우기</button>
         </div>
       </div>
-      {box && <div className="ask">{box}</div>}
+      {box}
     </div>,
     document.body,
   )

@@ -30,6 +30,14 @@
 .tg .btn.ghost{background:transparent;color:var(--ink);box-shadow:none;border:2px solid var(--line)}
 .tg .btn.sm{min-height:40px;padding:4px 14px;font-size:15px}
 .tg .err{background:#FFE9E2;border:2px solid var(--tomato);border-radius:10px;padding:8px 12px;margin:10px 0;font-size:15px}
+/* 확인 팝업과 아래 알림: 스크롤 위치와 상관없이 지금 보는 화면에 뜬다 */
+.tg .ask-pop{position:fixed;inset:0;z-index:300;display:flex;align-items:center;justify-content:center;padding:16px;background:rgba(74,50,40,.5)}
+.tg .ask-pop .card{width:100%;max-width:460px;max-height:100%;overflow:auto;margin:0;border-color:var(--tomato);box-shadow:0 18px 40px -12px rgba(40,24,16,.5)}
+.tg .ask-pop p{white-space:pre-line;margin:0 0 16px}
+.tg .toast{position:fixed;left:50%;transform:translateX(-50%);bottom:max(16px,env(safe-area-inset-bottom));z-index:250;width:max-content!important;max-width:min(560px,calc(100vw - 24px));display:flex;align-items:center;gap:10px;padding:10px 10px 10px 16px;background:var(--paper);border:2px solid var(--grass);border-radius:12px;box-shadow:0 12px 30px -10px rgba(40,24,16,.45);font-size:16px}
+.tg .toast.bad{background:#FFE9E2;border-color:var(--tomato)}
+.tg .toast.wait{border-color:var(--line);padding-right:16px}
+.tg .toast button{flex:none;width:36px;height:36px;border:0;border-radius:8px;background:transparent;font-size:18px}
 .tg .link{background:none;border:0;color:var(--mute);text-decoration:underline;min-height:40px;font-size:15px}
 .tg .row{display:flex;gap:10px;align-items:center;flex-wrap:wrap}
 
@@ -188,7 +196,6 @@
 .tg.pd-draw .tools .pd-colors{margin:0;justify-content:center;gap:6px}
 .tg.pd-draw .thick{display:flex;align-items:center;gap:8px;font-size:15px;min-height:32px}
 .tg.pd-draw .thick input{width:min(220px,50vw)}
-.tg.pd-draw .ask{position:absolute;inset:0;display:flex;align-items:center;justify-content:center;padding:16px;background:rgba(74,50,40,.5)}
 @media(orientation:landscape){
   .tg.pd-draw{grid-template-columns:minmax(0,1fr) 168px;grid-template-rows:minmax(0,1fr) auto auto;grid-template-areas:"stage tools" "stage done" "stage cancel"}
   .tg.pd-draw .tools{overflow:auto;justify-content:flex-start}
