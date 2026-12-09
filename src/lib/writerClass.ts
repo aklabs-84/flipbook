@@ -79,6 +79,14 @@ export async function leaveClass(m: ClassMembership): Promise<void> {
 
 export function forgetMembership() { saveMembership(null) }
 
+// 선생님이 정한 오늘의 글감 (없거나 서버 표가 아직 없으면 null — 화면은 자동 글감으로 대신한다)
+export async function fetchClassTopic(m: ClassMembership): Promise<string | null> {
+    try {
+        const t = await call<string | null>('aw_get_topic', { p_code: m.code, p_token: m.token })
+        return t && t.trim() ? t.trim() : null
+    } catch { return null }
+}
+
 // 방이 열려 있는 동안: 숫자가 바뀌면 2.5초 뒤 한 번만 보낸다 (화면이 보일 때만, 계속 확인하지 않음)
 export function useClassSync() {
     useEffect(() => {
@@ -115,6 +123,7 @@ export const teacherClasses = (tc: string) => call<ClassSummary[]>('aw_teacher_o
 export const teacherCreateClass = (tc: string, name: string, max: number) => call<string>('aw_create_class', { p_teacher_code: tc, p_name: name, p_max: max })
 export const teacherStudents = (tc: string, code: string) => call<ClassStudent[]>('aw_teacher_list', { p_teacher_code: tc, p_code: code })
 export const teacherRemoveStudent = (tc: string, code: string, id: string) => call<void>('aw_remove_student', { p_teacher_code: tc, p_code: code, p_id: id })
+export const teacherSetTopic = (tc: string, code: string, topic: string) => call<void>('aw_set_topic', { p_teacher_code: tc, p_code: code, p_topic: topic })
 export const teacherCloseClass = (tc: string, code: string) => call<void>('aw_close_class', { p_teacher_code: tc, p_code: code })
 export const teacherDeleteClass = (tc: string, code: string) => call<void>('aw_delete_class', { p_teacher_code: tc, p_code: code })
 export { amTeacher } from './relay'

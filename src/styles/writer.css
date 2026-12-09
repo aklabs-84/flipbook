@@ -5,7 +5,7 @@
 }
 .wr *{box-sizing:border-box}
 .wr{-webkit-text-size-adjust:100%}
-.wr{margin:0;background:var(--page);color:var(--ink);font-family:'Gowun Dodum','Noto Sans KR',system-ui,sans-serif;font-size:18px;line-height:1.7}
+.wr{margin:0;min-height:100vh;background:var(--page);color:var(--ink);font-family:'Gowun Dodum','Noto Sans KR',system-ui,sans-serif;font-size:18px;line-height:1.7}
 .wr button{font:inherit;color:inherit;background:none;border:0;padding:0;cursor:pointer}
 .wr textarea,.wr input{font:inherit;color:inherit}
 .wrap{max-width:1240px;margin:0 auto;padding:20px 24px 56px}

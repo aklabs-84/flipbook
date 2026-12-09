@@ -11,13 +11,14 @@ import { DEFAULT_LOOK, SAMPLES, normalizeLook } from '../data/charParts'
 import { EVENT_MOOD, getTemper, moodLine } from '../lib/writerLook'
 import { GENRES, getGenre } from '../data/genres'
 import { SAFETY_GUIDE } from '../data/safetyGuide'
+import { topicOfDay } from '../data/dailyTopics'
 import { checkPrivacy, maskHits } from '../lib/privacyCheck'
 import { buildPrompt, libraryReadiness, LIB_TIERS, MIN_PIECE_CHARS, MAX_RAW, MAX_SAMPLES, MAX_SEED, MAX_TOPIC, MIN_REASON, STAMP_LABEL, STAMP_XP, xpForNext } from '../lib/writerPrompt'
 import { deskGet, deskList, loadDeskDraft, loadDeskSession, saveDeskDraft, DESK_COLORS, type DeskPieceItem } from '../lib/desk'
 import { loadHistory, relayCheck, type SavedSession } from '../lib/relay'
 import { sendToBook } from '../lib/writerBook'
 import { buildExportText, downloadText, exportSources, privacyProblems } from '../lib/writerLibrary'
-import { joinClass, leaveClass, loadMembership, sendReport, useClassSync, type ClassMembership } from '../lib/writerClass'
+import { fetchClassTopic, joinClass, leaveClass, loadMembership, sendReport, useClassSync, type ClassMembership } from '../lib/writerClass'
 import type { GenreId, Look, Mood, StampKind } from '../types/writer'
 
 type View = 'quest' | 'dex' | 'desk' | 'writer'
@@ -416,6 +417,16 @@ function QuestPanel({ toast, goDesk }: { toast: (m: string) => void; goDesk: () 
     const [mode, setMode] = useState<'topic' | 'continue'>('topic')
     const [useSamples, setUseSamples] = useState(false)
     const [warnOpen, setWarnOpen] = useState(false)
+    const [topicShift, setTopicShift] = useState(0)
+    // 선생님이 정한 글감 (교실에 들어간 학생만, 퀘스트 화면을 열 때 한 번만 묻는다)
+    const [teacherTopic, setTeacherTopic] = useState<string | null>(null)
+    useEffect(() => {
+        const m = loadMembership()
+        if (!m) return
+        let alive = true
+        fetchClassTopic(m).then((t) => { if (alive) setTeacherTopic(t) })
+        return () => { alive = false }
+    }, [])
     const [checks, setChecks] = useState([false])
     const [copied, setCopied] = useState(false)
     const [paste, setPaste] = useState('')
@@ -456,6 +467,22 @@ function QuestPanel({ toast, goDesk }: { toast: (m: string) => void; goDesk: () 
                     <label className="dl"><dt>{mode === 'topic' ? `오늘의 주제 (${MAX_TOPIC}자까지, 진짜 이름·학교 없이)` : `바탕이 될 내 글 (${MAX_SEED}자까지, 진짜 이름·학교 없이)`}</dt>
                         <textarea className="paste" value={seed} maxLength={mode === 'topic' ? MAX_TOPIC : MAX_SEED} onChange={(e) => setSeed(e.target.value)} placeholder={mode === 'topic' ? '예: 비 오는 날 우산이 하나뿐인 두 친구(별이, 구름이)' : '이어 쓰거나 고치고 싶은 내 글을 넣어요'} />
                     </label>
+                    {mode === 'topic' && (
+                        <div className="mission" role="group" aria-label="오늘의 글감">
+                            {(() => {
+                                const shown = teacherTopic && topicShift === 0 ? teacherTopic : topicOfDay(genre, teacherTopic ? topicShift - 1 : topicShift)
+                                return (
+                                    <>
+                                        <b>{teacherTopic && topicShift === 0 ? '🏫 선생님이 정한 오늘의 글감' : '📅 오늘의 글감'}</b> — {shown}
+                                        <div>
+                                            <button type="button" className="linkbtn" onClick={() => setSeed(shown.slice(0, MAX_TOPIC))}>이 글감으로 쓸게요</button>{' '}
+                                            <button type="button" className="backbtn" style={{ marginTop: 0 }} onClick={() => setTopicShift((n) => n + 1)}>다른 글감 보기</button>
+                                        </div>
+                                    </>
+                                )
+                            })()}
+                        </div>
+                    )}
                     {mode === 'topic' && (
                         <div className="chips" aria-label="예시 주제">
                             <small>막막하면 눌러 보세요:</small>

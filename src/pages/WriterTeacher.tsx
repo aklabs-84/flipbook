@@ -4,7 +4,7 @@ import '../styles/writer.css'
 import { useAuthStore } from '../store/authStore'
 import {
     amTeacher, teacherClasses, teacherCloseClass, teacherCreateClass, teacherDeleteClass,
-    teacherRemoveStudent, teacherStudents, type ClassStudent, type ClassSummary,
+    teacherRemoveStudent, teacherSetTopic, teacherStudents, type ClassStudent, type ClassSummary,
 } from '../lib/writerClass'
 
 // 교사 코드는 이 화면의 메모리에만 두고 브라우저에 저장하지 않는다
@@ -31,6 +31,7 @@ export default function WriterTeacher() {
     const [err, setErr] = useState('')
     const [info, setInfo] = useState('')
     const [checking, setChecking] = useState(false)
+    const [topic, setTopic] = useState('')
 
     async function run<T>(f: () => Promise<T>): Promise<T | undefined> {
         setBusy(true); setErr('')
@@ -69,7 +70,12 @@ export default function WriterTeacher() {
 
     async function show(c: ClassSummary) {
         const r = await run(() => teacherStudents(tc, c.code))
-        if (r) { setOpen(c); setStudents(r); setInfo('') }
+        if (r) { setOpen(c); setStudents(r); setInfo(''); setTopic('') }
+    }
+
+    async function saveTopic(c: ClassSummary) {
+        const ok = await run(async () => { await teacherSetTopic(tc, c.code, topic); return true })
+        if (ok) setInfo(topic.trim() ? '오늘의 글감을 저장했어요. 학생이 퀘스트 화면을 열면 보여요.' : '오늘의 글감을 지웠어요. 학생에게는 자동 글감이 나와요.')
     }
 
     async function remove(s: ClassStudent) {
@@ -151,6 +157,10 @@ export default function WriterTeacher() {
                             {open.status === 'open' && <button className="linkbtn" disabled={busy} onClick={() => close(open)}>교실 닫기</button>}
                             <button className="linkbtn" disabled={busy} onClick={() => del(open)}>교실 지우기</button>
                         </div>
+                        <label className="dl"><dt>오늘의 글감 (120자까지, 비우고 저장하면 지워져요)</dt>
+                            <input className="wr-input" maxLength={120} value={topic} placeholder="예: 우리 반 소풍에서 생긴 일" onChange={(e) => setTopic(e.target.value)} />
+                        </label>
+                        <button className="linkbtn" disabled={busy} onClick={() => saveTopic(open)}>글감 저장</button>
                         {students.length === 0 ? <p className="note">아직 들어온 학생이 없어요. 학생에게 교실 번호 <b>{open.code}</b>를 알려 주세요.</p> : (
                             <div className="tcwrap">
                                 <table className="tctable">
