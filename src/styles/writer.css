@@ -24,7 +24,10 @@
 .wr .obj .lift{transition:transform .22s cubic-bezier(.3,1.4,.5,1);transform-box:fill-box;transform-origin:center bottom}
 .wr .obj:hover .lift,.wr .obj:focus-visible .lift{transform:translateY(-6px)}
 .wr .obj .tag rect{fill:var(--ink);transition:fill .2s}
-.wr .obj .tag text{fill:#FFF8E7;font-size:17px;font-family:'Gowun Dodum',sans-serif;font-weight:700;text-anchor:middle}
+.wr .obj .tag text{fill:#FFF8E7;font-size:24px;font-family:'Gowun Dodum',sans-serif;font-weight:700;text-anchor:middle}
+/* 휴대폰에서는 그림이 작아지므로 이름표만 더 키운다 */
+.wr .obj .tag{transform-box:fill-box;transform-origin:center}
+@media (max-width:560px){.wr .obj .tag{transform:scale(1.35)}}
 .wr .obj:hover .tag rect,.wr .obj:focus-visible .tag rect{fill:var(--tomato)}
 .wr .obj.on .tag rect{fill:var(--tomato)}
 .wr .obj:focus-visible .hit{stroke:var(--tomato);stroke-width:3;stroke-dasharray:6 5}

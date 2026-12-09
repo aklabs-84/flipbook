@@ -5,14 +5,14 @@ import DeskShelf from './DeskShelf'
 import DeskCollect from './DeskCollect'
 import { findSpellHints } from '../lib/spell'
 import { Link, useNavigate } from 'react-router-dom'
+import DeskFirst from './DeskFirst'
 import { useAuthStore } from '../store/authStore'
 import { sendDeskToBook } from '../lib/writerBook'
 import { useWriterStore } from '../store/writerStore'
-import { MIN_PIECE_CHARS } from '../lib/writerPrompt'
 import '../lib/classlog'
 import {
   deskCreateAuthor, deskLogin, deskSave, deskGet, deskList, loadDeskSession, saveDeskSession, clearDeskSession,
-  loadDeskDraft, saveDeskDraft, DESK_COLORS, DESK_GENRES,
+  loadDeskDraft, saveDeskDraft, DESK_COLORS, DESK_GENRES, firstOf, ownText,
   type DeskSession, type DeskPieceInput, type DeskPieceItem,
 } from '../lib/desk'
 
@@ -51,12 +51,10 @@ export default function Desk() {
   const addToLibrary = useWriterStore(st => st.addToLibrary)
   const user = useAuthStore(st => st.user)
   const navigate = useNavigate()
+  // 저장하면 AI 작가 책장에도 자동으로 담긴다 (이 기기 안에만 저장, 서버 요청 없음)
   const [shown, setShown] = useState('')
-  // 지금 쓰는 글을 AI 작가 책장에 복사한다 (이 기기 안에만 저장, 서버 요청 없음)
-  const showWriter = () => {
-    const r = addToLibrary({ source: 'desk', ref: piece.id ?? `new:${piece.title.trim()}`, title: piece.title.trim() || '(제목 없음)', text: piece.body })
-    setShown(r === 'full' ? 'AI 작가 책장이 가득 찼어요. AI 작가 방에서 오래된 글을 지워 주세요.' : r === 'updated' ? '책장의 글을 새 내용으로 바꿨어요.' : 'AI 작가에게 보여줬어요! 경험치도 받았어요.') + (piece.body.trim().length < MIN_PIECE_CHARS ? ` 그런데 ${MIN_PIECE_CHARS}자보다 짧아서 ‘내 글 편수’에는 아직 안 세요. 조금만 더 써 볼까요?` : '')
-  }
+  // 글쓰기 방식: 자유롭게 / 첫 문장 이어 쓰기
+  const [wantFirst, setWantFirst] = useState(() => !!firstOf(loadDeskDraft()?.memo ?? ''))
   const [err, setErr] = useState('')
   // 마지막으로 서버에 저장하거나 불러온 모습. 지금 글과 다르면 "저장 안 됨"
   const [savedSig, setSavedSig] = useState('')
@@ -73,12 +71,18 @@ export default function Desk() {
   const mat = useMemo(() => parseMat(piece.memo), [piece.memo])
   const [spellOn, setSpellOn] = useState(() => { try { return localStorage.getItem('desk.spell') !== 'off' } catch { return true } })
   const toggleSpell = () => setSpellOn(v => { try { localStorage.setItem('desk.spell', v ? 'off' : 'on') } catch { /* 무시 */ } return !v })
-  const hints = useMemo(() => findSpellHints(piece.body), [piece.body])
+  const first = firstOf(piece.memo)
+  const firstMode = !!first || wantFirst
+  const mine = ownText(piece.body, piece.memo)
+  const hints = useMemo(() => findSpellHints(mine), [mine])
   const applyHint = (h: { index: number; len: number; right: string }) =>
-    setPiece(p => ({ ...p, body: p.body.slice(0, h.index) + h.right + p.body.slice(h.index + h.len) }))
+    setPiece(p => {
+      const at = p.body.length - ownText(p.body, p.memo).length + h.index
+      return { ...p, body: p.body.slice(0, at) + h.right + p.body.slice(at + h.len) }
+    })
   const setMat = (k: keyof Mat, v: string) => setPiece(p => ({ ...p, memo: JSON.stringify({ ...parseMat(p.memo), [k]: v }) }))
   const picks = useMemo(() => piece.fav.split('\n').filter(Boolean), [piece.fav])
-  const sens = useMemo(() => sentences(piece.body), [piece.body])
+  const sens = useMemo(() => sentences(mine), [mine])
 
   if (!session) {
     return <Gate onEnter={s => { saveDeskSession(s); setSession(s) }} />
@@ -94,17 +98,22 @@ export default function Desk() {
     </p>
   )
 
-  const doSave = async (status: 'draft' | 'done') => {
+  const doSave = async (status: 'draft' | 'done', fallbackTitle = '') => {
     // 임시 저장은 제목이 없어도 되게 '제목 없음'으로 저장한다 (발행은 제목 필요)
-    if (!piece.title.trim() && status === 'done') { setErr('제목을 먼저 지어 주세요'); return false }
+    if (!piece.title.trim() && !fallbackTitle && status === 'done') { setErr('제목을 먼저 지어 주세요'); return false }
     if (!piece.title.trim() && !piece.body.trim()) { setErr('제목이나 본문을 조금 써 주세요'); return false }
-    const next: DeskPieceInput = { ...piece, title: piece.title.trim() || '제목 없음', status }
-    setBusy(true); setErr('')
+    const next: DeskPieceInput = { ...piece, title: piece.title.trim() || fallbackTitle || '제목 없음', status }
+    setBusy(true); setErr(''); setShown('')
     try {
       const r = await deskSave(session.key, next)
       setPiece(p => ({ ...p, id: r.id, status, title: next.title }))
       setSavedSig(sigOf({ ...next, id: r.id }))
       setSavedAt('방금 저장했어요')
+      const text = ownText(next.body, next.memo).trim()
+      if (text.length >= 10) {
+        const added = addToLibrary({ source: 'desk', ref: r.id, title: next.title, text })
+        setShown(added === 'full' ? 'AI 작가의 책장이 가득 차서 이 글은 안 담겼어요.' : 'AI 작가의 책장에도 담았어요.')
+      }
       return true
     } catch (e) {
       setErr(e instanceof Error ? e.message : '잠시 후 다시 해 보세요')
@@ -131,14 +140,27 @@ export default function Desk() {
   }
 
   const publish = async () => {
-    if (!piece.body.trim()) { setErr('본문을 먼저 써 주세요'); return }
+    if (!mine.trim()) { setErr('본문을 먼저 써 주세요'); return }
     // 발행해도 책상은 비우지 않는다 (뒤로 와도 글이 보이게). 새 글은 '새 글 쓰기'로 시작
     if (await doSave('done')) setTab('shelf')
   }
 
   const newPiece = () => {
-    if (unsaved && !window.confirm('지금 쓰던 글이 아직 저장되지 않았어요.\n그래도 새 글을 시작할까요?')) return
-    saveDeskDraft(null); setPiece(blank()); setSavedSig(''); setSavedAt(''); setErr(''); setPickOpen(false); setTab('write')
+    if (unsaved && !window.confirm('지금 쓰던 글이 아직 저장되지 않았어요.\n그래도 새 글을 시작할까요?')) return false
+    saveDeskDraft(null); setPiece(blank()); setSavedSig(''); setSavedAt(''); setErr(''); setShown(''); setPickOpen(false); setTab('write')
+    return true
+  }
+
+  // 한 글은 한 가지 방식으로 쓴다. 쓰던 글이 있으면 새 글로 바꿔서 전환
+  const switchMode = (toFirst: boolean) => {
+    if (toFirst === firstMode) return
+    if ((first || piece.body.trim()) && !newPiece()) return
+    setWantFirst(toFirst)
+  }
+
+  const saveFirst = async () => {
+    if (!mine.trim()) { setErr('이어지는 문장을 먼저 써 주세요'); return }
+    if (await doSave('done', first.slice(0, 14))) setTab('shelf')
   }
 
   // 서재에서 "고치기/이어 쓰기": 서버에서 글을 가져와 쓰는 화면으로
@@ -152,7 +174,7 @@ export default function Desk() {
       const g = await deskGet(session.key, id)
       setPiece({ id: g.id, title: g.title, genre: g.genre, memo: g.memo || JSON.stringify(EMPTY_MAT), body: g.body, fav: g.fav, color: g.color, status: g.status })
       setSavedSig(sigOf({ id: g.id, title: g.title, genre: g.genre, memo: g.memo || JSON.stringify(EMPTY_MAT), body: g.body, fav: g.fav, color: g.color, status: g.status }))
-      setSavedAt(''); setErr(''); setTab('write'); setPickOpen(false)
+      setSavedAt(''); setErr(''); setShown(''); setTab('write'); setPickOpen(false); setWantFirst(!!firstOf(g.memo))
     } catch (e) { setErr(e instanceof Error ? e.message : '글을 불러오지 못했어요') }
   }
 
@@ -188,6 +210,12 @@ export default function Desk() {
         </span>
       </div>
       {tab === 'write' && (
+        <div className="modebar" role="group" aria-label="글쓰기 방식">
+          <button type="button" aria-pressed={!firstMode} onClick={() => switchMode(false)}>자유롭게 쓰기</button>
+          <button type="button" aria-pressed={firstMode} onClick={() => switchMode(true)}>첫 문장 이어 쓰기</button>
+        </div>
+      )}
+      {tab === 'write' && !firstMode && (
         <div className="stepwrap">
           <div className="stepbox">
             <div className="stepcap">
@@ -207,7 +235,27 @@ export default function Desk() {
 
       <div className="main">
         <div className="stage">
-          {tab === 'write' && (
+          {tab === 'write' && firstMode && (
+            <DeskFirst
+              first={first} own={mine} title={piece.title} busy={busy}
+              onFirst={f => { setShown(''); setPiece(p => ({ ...p, body: f, memo: JSON.stringify({ ...parseMat(p.memo), first: f }) })) }}
+              onClear={() => { setErr(''); setPiece(p => ({ ...p, body: '', memo: JSON.stringify({ ...parseMat(p.memo), first: undefined }) })) }}
+              onOwn={v => setPiece(p => ({ ...p, body: `${firstOf(p.memo)}\n${v}` }))}
+              onTitle={v => setPiece(p => ({ ...p, title: v }))}
+              onDraft={() => void doSave('draft', first.slice(0, 14))}
+              onSave={() => void saveFirst()}
+              onNew={newPiece}
+              note={<>
+                {err && <p className="err" role="alert" style={{ color: 'var(--red)' }}>{err}</p>}
+                {keyBad && relogin}
+                {shown && <p role="status">{shown} <Link to="/writer">AI 작가 방으로 가기 →</Link></p>}
+                {unsaved && first && <p className="unsaved">아직 저장 안 됨 (이 기기에만 있어요)</p>}
+              </>}
+              hints={spellOn ? hints.slice(0, 5) : []} onHint={applyHint}
+            />
+          )}
+
+          {tab === 'write' && !firstMode && (
             <>
               <aside className="mat">
                 <h3>내 재료</h3>
@@ -283,7 +331,6 @@ export default function Desk() {
                   <span className="acts">
                     <button className="btn sub" type="button" onClick={newPiece}>새 글 쓰기</button>
                     <button className="btn sub" type="button" disabled={busy} onClick={() => void doSave('draft')}>{busy ? '저장 중…' : '임시 저장'}</button>
-                    <button className="btn sub" type="button" disabled={piece.body.trim().length < 30} title="30글자 이상 써야 해요" onClick={showWriter}>AI 작가에게 보여주기</button>
                     <a role="button" tabIndex={0} onClick={() => setTab('review')}>다 썼어요, 퇴고하러 →</a>
                   </span>
                 </div>

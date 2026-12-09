@@ -101,3 +101,12 @@ export function saveDeskDraft(p: DeskPieceInput | null) {
 // ---- 모양 약속 (DESIGN.md) ----
 export const DESK_COLORS = ['#2F5D50', '#8F2F1D', '#2E4A6B', '#6B4E2E', '#4A3B5C', '#7A6F2E']
 export const DESK_GENRES = ['일기', '동화', '시', '편지', '소설', '수필']
+
+// "첫 문장 이어 쓰기" 글은 본문이 첫 문장(memo.first)으로 시작한다. 학생이 직접 쓴 부분만 돌려준다.
+export const firstOf = (memo: string): string => {
+  try { const v = (JSON.parse(memo) as { first?: unknown }).first; return typeof v === 'string' ? v : '' } catch { return '' }
+}
+export const ownText = (body: string, memo: string): string => {
+  const f = firstOf(memo)
+  return f && body.startsWith(f) ? body.slice(f.length).replace(/^\n/, '') : body
+}

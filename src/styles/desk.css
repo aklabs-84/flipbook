@@ -283,9 +283,6 @@
 .dk .collect h2{margin:0 0 6px}
 .dk .collect .chead{display:flex;flex-wrap:wrap;gap:10px 20px;align-items:flex-start;justify-content:space-between;border-bottom:2px solid var(--ink);padding-bottom:12px}
 .dk .collect .cdesc{color:var(--mute);margin:0}
-.dk .collect .cbanner{display:flex;flex-wrap:wrap;align-items:center;gap:6px 18px;background:var(--paper);border:1.5px solid var(--red);border-radius:6px;padding:8px 14px;margin:14px 0 0}
-.dk .collect .cbanner .all{margin-left:auto}
-.dk .collect .cbar{display:flex;gap:10px;justify-content:flex-end;flex-wrap:wrap;border-top:2px solid var(--ink);margin-top:6px;padding-top:14px}
 .dk .collect .clist .tt{flex:1 1 220px}
 .dk .collect .ctl{display:flex;flex-wrap:wrap;gap:8px 28px;align-items:center;justify-content:space-between;border-top:2px solid var(--ink);padding-top:10px}
 .dk .collect .all{display:flex;gap:10px;align-items:center;min-height:44px;cursor:pointer}
@@ -294,10 +291,8 @@
 .dk .collect .empty{color:var(--mute);margin:18px 0}
 .dk .collect .clist{list-style:none;margin:8px 0 0;padding:0}
 .dk .collect .clist li{display:flex;justify-content:space-between;align-items:center;gap:12px 20px;flex-wrap:wrap;border-top:1px solid var(--line);padding:6px 0;min-height:56px}
-.dk .collect .clist li.off label{opacity:.55}
 .dk .btn.del{color:var(--red);border-color:var(--red)}
 .dk .btn.del:hover:not(:disabled){background:var(--red);color:#fff}
-.dk .collect .clist label{display:flex;gap:14px;align-items:center;flex:1 1 260px;min-width:0;cursor:pointer}
 .dk .collect .clist .tt{display:block;min-width:0}
 .dk .collect .clist b{display:block;font:700 19px 'Gowun Batang',serif;overflow-wrap:anywhere}
 .dk .collect .clist small{display:block;color:var(--mute);font-size:15px}
@@ -323,3 +318,30 @@
 .dk .det .pickhint{color:var(--mute);font-size:16px}
 @media(prefers-reduced-motion:reduce){.dk .sbm-card,.dk .sbm-card .env,.dk .sbm-card .ok{animation:none}}
 @media(max-width:700px){.dk .collect .clist li .tt{flex-basis:100%}.dk .collect .clist li{gap:6px 18px}}
+
+/* 글쓰기 방식 고르기 + 첫 문장 이어 쓰기 (한 칸) */
+.dk .modebar{display:flex;justify-content:center;gap:0;width:100%;max-width:1100px;margin:0 auto;padding:14px 20px 16px}
+.dk .modebar button{white-space:nowrap;font:700 19px/1.4 'Pretendard Variable',system-ui,sans-serif;padding:12px 22px;border:1.5px solid var(--ink);background:transparent;color:var(--ink);cursor:pointer;flex:1;max-width:260px;word-break:keep-all}
+.dk .modebar button+button{border-left:0}
+.dk .modebar button[aria-pressed="true"]{background:var(--ink);color:var(--paper)}
+.dk .modebar button:hover[aria-pressed="false"]{background:var(--paper)}
+.dk .ms.solo{grid-column:1/-1;width:100%;max-width:760px;justify-self:center;min-height:0}
+.dk .ms.solo h2{font:700 28px/1.4 'Gowun Batang',serif;margin:0 0 8px;word-break:keep-all}
+.dk .fsteps{list-style:none;display:flex;justify-content:space-between;gap:8px;margin:0 0 30px;padding:0 0 14px;border-bottom:1px solid var(--line);font-size:16px;color:var(--mute)}
+.dk .fsteps li{display:flex;align-items:center;gap:8px;word-break:keep-all}
+.dk .fsteps i{flex:none;width:28px;height:28px;border-radius:50%;border:1.5px solid var(--line);display:flex;align-items:center;justify-content:center;font:700 14px/1 'Pretendard Variable',sans-serif}
+.dk .fsteps li.now{color:var(--ink);font-weight:700}
+.dk .fsteps li.now i{background:var(--red);border-color:var(--red);color:#fff}
+.dk .fsteps li.done{color:var(--pine)}
+.dk .fsteps li.done i{background:var(--pine);border-color:var(--pine);color:var(--paper)}
+.dk .guide{margin:0 0 6px}
+.dk .askline{margin:0 0 10px;padding:12px 16px;border:1.5px dashed var(--line);font-family:'Gowun Batang',serif;font-size:19px}
+.dk .paste{display:block;margin:26px 0 6px;font-weight:700}
+.dk .fin{display:block;width:100%;border:1.5px solid var(--ink);background:transparent;color:var(--ink);padding:12px 14px;font:400 19px/1.7 'Gowun Batang',serif;resize:vertical;margin-bottom:14px}
+.dk .firstline{margin:0 0 12px;padding:0 0 14px;border-bottom:2px solid var(--red);font:700 26px/1.7 'Gowun Batang',serif;word-break:keep-all}
+.dk .ms.solo .body{min-height:230px;text-indent:0;margin-top:8px}
+.dk .count{margin:6px 0;font-size:17px;color:var(--mute)}
+.dk .btn.big{background:var(--ink);color:var(--paper);font-size:19px;min-height:52px;padding:13px 26px;border-radius:6px}
+.dk .ms.solo .ft{flex-wrap:wrap;gap:12px}
+.dk .privacy{margin:16px 0 0;font-size:15px;color:var(--mute)}
+@media(max-width:560px){.dk .modebar button{font-size:17px;padding:10px 8px}.dk .fsteps{font-size:14px;gap:4px}.dk .fsteps li{flex-direction:column;gap:4px;text-align:center;flex:1}.dk .ms.solo .ft .btn.big{width:100%}}

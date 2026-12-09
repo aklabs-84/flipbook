@@ -1,7 +1,6 @@
 import { useCallback, useEffect, useRef, useState, type ReactNode } from 'react'
 import { deskList, deskGet, deskDelete, type DeskPieceItem, type DeskPiece, type DeskSession } from '../lib/desk'
 import DeskSubmit from './DeskSubmit'
-import { useWriterStore } from '../store/writerStore'
 
 // ---- 글을 책 쪽으로 나누기 ----
 interface Line { t: string; dq: boolean }
@@ -59,9 +58,6 @@ export default function DeskShelf({ session, onEdit }: { session: DeskSession; o
   const [sel, setSel] = useState<string | null>(null)
   const [reading, setReading] = useState<DeskPiece | null>(null)
   const [busy, setBusy] = useState(false)
-  const [sent, setSent] = useState('')
-  const [toWriter, setToWriter] = useState(false)
-  const addToLibrary = useWriterStore(st => st.addToLibrary)
 
   const load = useCallback(async () => {
     try { setItems(await deskList(session.key)); setErr('') }
@@ -85,20 +81,7 @@ export default function DeskShelf({ session, onEdit }: { session: DeskSession; o
   const drafts = items.filter(i => i.status === 'draft')
   const cur = items.find(i => i.id === sel) ?? null
 
-  const pick = (id: string) => { setSent(''); setSel(sel === id ? null : id) }
-  const showWriter = async () => {
-    if (!cur) return
-    if (cur.len < 30) { setSent('글이 아직 너무 짧아요. 조금 더 쓴 뒤에 AI 작가에게 보여줘요.'); return }
-    setToWriter(true); setSent('')
-    try {
-      const g = await deskGet(session.key, cur.id)
-      const r = addToLibrary({ source: 'desk', ref: g.id, title: g.title.trim() || '(제목 없음)', text: g.body })
-      setSent(r === 'full'
-        ? 'AI 작가 책장이 가득 찼어요. AI 작가 방에서 오래된 글을 지운 뒤 다시 해 보세요.'
-        : r === 'updated' ? '✔ 이미 보여 준 글이라 내용만 바꿨어요.' : '✔ AI 작가에게 글을 보여줬어요.')
-    } catch (e) { setSent(e instanceof Error ? e.message : '보여주지 못했어요') }
-    finally { setToWriter(false) }
-  }
+  const pick = (id: string) => setSel(sel === id ? null : id)
   const open = async () => {
     if (!cur) return
     setBusy(true)
@@ -149,14 +132,11 @@ export default function DeskShelf({ session, onEdit }: { session: DeskSession; o
           <button className="btn sub" type="button" disabled={!cur} onClick={() => cur && onEdit(cur.id)}>고치기</button>
           <button className="btn sub del" type="button" disabled={!cur} onClick={() => cur && void remove(cur)}>🗑 지우기</button>
           <DeskSubmit session={session} id={cur?.id ?? null} />
-          <button className="btn sub" type="button" disabled={!cur || toWriter} onClick={() => void showWriter()}>{toWriter ? '보여주는 중…' : 'AI 작가에게 보여주기'}</button>
           <button className="btn sub" type="button" disabled={!cur || busy} onClick={() => void open()}>
             {busy ? '여는 중…' : '펼쳐서 읽기 →'}
           </button>
         </span>
       </div>
-
-      {sent && <p role="status" style={{ margin: '0 0 12px', color: sent.startsWith('✔') ? 'var(--pine)' : 'var(--red)' }}>{sent}</p>}
 
       {drafts.length > 0 && (
         <div className="row">
@@ -173,7 +153,7 @@ export default function DeskShelf({ session, onEdit }: { session: DeskSession; o
         </div>
       )}
       <div className="row">
-        <div><b>글 {done.length}편</b><span>10편이 넘으면 AI 작가를 키우기 좋아요.</span></div>
+        <div><b>글 {done.length}편</b><span>쓴 글은 AI 작가 책장에도 저절로 담겨요.</span></div>
       </div>
 
       {reading && <Reader piece={reading} nickname={session.nickname} onClose={() => setReading(null)} />}

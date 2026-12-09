@@ -10,8 +10,6 @@ export const MAX_SAMPLES = 3
 export const SAMPLE_CHARS = 400
 
 export interface PromptOptions {
-    /** 내 글 모음 파일을 올려 쓸 때 (말투는 그 파일 전체에서 배운다) */
-    useLibrary?: boolean
     /** 'topic'=오늘 쓸 주제 한 줄, 'continue'=내 글 한 편을 바탕으로 이어 쓰기·고쳐 쓰기 */
     mode?: 'topic' | 'continue'
     /** 파일을 올릴 수 없을 때 주문서 아래에 직접 붙이는 내 글 샘플 */
@@ -25,11 +23,10 @@ export function buildPrompt(writerName: string, persona: Persona, genre: GenreId
     const lines = [
         `너는 "${writerName}"라는 AI 작가야.`,
         `성격: ${persona.personality || '다정하고 호기심 많음'}`,
-        `말투: ${persona.tone || (opt.useLibrary ? '첨부한 내 글 모음 파일의 말투를 따라 줘' : '쉽고 부드러운 말투')}`,
+        `말투: ${persona.tone || (samples.length ? '아래 [내 글 샘플]의 말투를 따라 줘' : '쉽고 부드러운 말투')}`,
         `좋아하는 것: ${persona.likes || '없음'}`,
         `절대 쓰지 않는 것: ${persona.avoids || '없음'}, 욕설, 무서운 장면, 실제 사람의 이름`,
     ]
-    if (opt.useLibrary) lines.push('', `첨부한 "내 글 모음" 파일을 먼저 읽고, 그 글 전체에서 말투와 자주 쓰는 표현, 문장 길이를 배워서 닮게 써 줘. 파일을 못 읽으면 위 설정만 따라 줘.`)
     if (samples.length) lines.push('', `아래 [내 글 샘플]도 말투를 배우는 자료야. 샘플 문장을 그대로 베끼지 말고, 말투만 닮게 새로 써 줘.`)
     lines.push('', g.ask, '')
     if (mode === 'continue') {

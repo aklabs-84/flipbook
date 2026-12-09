@@ -14,9 +14,9 @@ import { SAFETY_GUIDE } from '../data/safetyGuide'
 import { topicOfDay } from '../data/dailyTopics'
 import { checkPrivacy, maskHits } from '../lib/privacyCheck'
 import { buildPrompt, libraryReadiness, LIB_TIERS, MIN_PIECE_CHARS, MAX_RAW, MAX_SAMPLES, MAX_SEED, MAX_TOPIC, MIN_REASON, STAMP_LABEL, STAMP_XP, xpForNext } from '../lib/writerPrompt'
-import { deskGet, deskList, loadDeskDraft, loadDeskSession, saveDeskDraft, DESK_COLORS, type DeskPieceItem } from '../lib/desk'
-import { loadHistory, relayCheck, type SavedSession } from '../lib/relay'
+import { loadDeskDraft, saveDeskDraft, DESK_COLORS } from '../lib/desk'
 import { sendToBook } from '../lib/writerBook'
+import { syncDeskLibrary } from '../lib/deskLibrary'
 import { buildExportText, downloadText, exportSources, privacyProblems } from '../lib/writerLibrary'
 import { fetchClassTopic, joinClass, leaveClass, loadMembership, sendReport, useClassSync, type ClassMembership } from '../lib/writerClass'
 import type { GenreId, Look, Mood, StampKind } from '../types/writer'
@@ -129,6 +129,8 @@ function CreateWriter() {
 function Room() {
     const { writer, quests, activeQuestId } = useWriterStore()
     useClassSync()
+    // 작가의 책상에서 저장한 글을 책장에 저절로 담는다 (바뀐 글만)
+    useEffect(() => { void syncDeskLibrary() }, [])
     const [view, setView] = useState<View>('quest')
     const [toast, setToast] = useState('')
     const w = writer!
@@ -256,9 +258,9 @@ function Room() {
                                         </g>
                                     ))}
                                     <g stroke="#B07A48" strokeWidth="8"><line x1="46" y1="196" x2="222" y2="196" /><line x1="46" y1="276" x2="222" y2="276" /><line x1="46" y1="356" x2="222" y2="356" /></g>
-                                    <g className="tag"><rect x="64" y="384" width="140" height="30" /><text x="134" y="406">장르 도감</text></g>
+                                    <g className="tag"><rect x="54" y="380" width="160" height="42" /><text x="134" y="410">장르 도감</text></g>
                                     </g>
-                                    <rect className="hit" x="30" y="100" width="208" height="318" rx="4" />
+                                    <rect className="hit" x="30" y="100" width="208" height="326" rx="4" />
                                 </g>
 
                                 <g className={`obj${view === 'quest' ? ' on' : ''}`} aria-label={objs[1].aria} {...oc('quest')}>
@@ -266,27 +268,27 @@ function Room() {
                                     <rect x="562" y="62" width="206" height="170" fill="#A9743F" /><rect x="572" y="72" width="186" height="150" fill="#E0B27A" />
                                     <g transform="rotate(-4 610 120)"><rect x="586" y="88" width="72" height="64" fill="#fff" /><g stroke="#BDA98A" strokeWidth="3"><line x1="594" y1="104" x2="650" y2="104" /><line x1="594" y1="116" x2="642" y2="116" /><line x1="594" y1="128" x2="650" y2="128" /></g></g>
                                     <g transform="rotate(5 700 130)"><rect x="672" y="84" width="74" height="70" fill="var(--mustard)" /><text x="709" y="124" fontSize="20" fontWeight="700" textAnchor="middle" fill="var(--ink)" fontFamily="Gowun Dodum">퀘스트</text></g>
-                                    <g className="tag"><rect x="598" y="242" width="134" height="30" /><text x="665" y="264">오늘의 퀘스트</text></g>
+                                    <g className="tag"><rect x="573" y="238" width="184" height="42" /><text x="665" y="268">오늘의 퀘스트</text></g>
                                     </g>
-                                    <rect className="hit" x="558" y="58" width="214" height="218" />
+                                    <rect className="hit" x="558" y="58" width="214" height="226" />
                                 </g>
 
                                 <g className={`obj${view === 'desk' ? ' on' : ''}`} aria-label={objs[2].aria} {...oc('desk')}>
                                     <g className="lift">
                                     <rect x="548" y="338" width="228" height="20" fill="#B07A48" /><rect x="560" y="358" width="14" height="60" fill="#8E5F34" /><rect x="750" y="358" width="14" height="60" fill="#8E5F34" />
                                     <polygon points="590,336 662,322 662,338 590,342" fill="#fff" /><polygon points="662,322 734,336 734,342 662,338" fill="#FFF8E7" />
-                                    <g className="tag"><rect x="594" y="424" width="132" height="30" /><text x="660" y="446">내 책 만들기</text></g>
+                                    <g className="tag"><rect x="575" y="420" width="170" height="42" /><text x="660" y="450">내 책 만들기</text></g>
                                     </g>
-                                    <rect className="hit" x="544" y="292" width="236" height="166" />
+                                    <rect className="hit" x="544" y="292" width="236" height="174" />
                                 </g>
 
                                 <g transform="translate(320 214)">
                                     <g className={`obj${view === 'writer' ? ' on' : ''}`} aria-label={objs[3].aria} {...oc('writer')}>
                                         <g className="lift">
                                         <g transform="translate(-20 0)"><Character look={w.look} mood={mood} temper={temper} /></g>
-                                        <g className="tag"><rect x="10" y="238" width="140" height="30" /><text x="80" y="260">작가 설정서</text></g>
+                                        <g className="tag"><rect x="0" y="236" width="160" height="42" /><text x="80" y="266">작가 설정서</text></g>
                                         </g>
-                                        <rect className="hit" x="10" y="0" width="140" height="272" />
+                                        <rect className="hit" x="0" y="0" width="160" height="280" />
                                     </g>
                                 </g>
                             </svg>
@@ -329,84 +331,6 @@ function Room() {
     )
 }
 
-// 글 한 편에서 "주제 한 줄"만 뽑는다: 제목이 있으면 제목, 없으면 첫 문장
-function shortTopic(title: string, body: string): string {
-    const t = title.trim()
-    if (t.length >= 5 && t !== '제목 없음') return t.slice(0, MAX_TOPIC)
-    const first = body.trim().split(/(?<=[.!?。])\s|\n/)[0] ?? ''
-    return first.slice(0, MAX_TOPIC)
-}
-
-/* ───────── 내 글에서 씨앗 가져오기 (작가의 책상·이야기 교실) ───────── */
-function SeedImport({ onPick }: { onPick: (full: string, topic: string) => void }) {
-    const [open, setOpen] = useState(false)
-    const [busy, setBusy] = useState(false)
-    const [msg, setMsg] = useState('')
-    const [note, setNote] = useState('')
-    const addToLibrary = useWriterStore((s) => s.addToLibrary)
-    const [pieces, setPieces] = useState<DeskPieceItem[] | null>(null)
-    const deskKey = loadDeskSession()?.key
-    const rooms: SavedSession[] = open ? loadHistory() : []
-
-    async function toggle() {
-        const next = !open
-        setOpen(next); setMsg(''); setNote('')
-        if (next && deskKey && pieces === null) {
-            setBusy(true)
-            try { setPieces(await deskList(deskKey)) } catch { setPieces([]); setMsg('책상 글을 못 불러왔어요. 잠시 후 다시 해 보세요.') } finally { setBusy(false) }
-        }
-    }
-    async function fromDesk(it: DeskPieceItem) {
-        if (!deskKey) return
-        setBusy(true); setMsg('')
-        try {
-            const d = await deskGet(deskKey, it.id)
-            onPick(`${d.title}\n${d.body}`.trim(), shortTopic(d.title, d.body))
-            // 가져온 책상 글은 '내 글 준비 확인'이 세는 책장에도 담는다 (같은 글은 중복 없이 갱신, 이 기기 안에만 저장)
-            const r = addToLibrary({ source: 'desk', ref: it.id, title: d.title.trim() || '(제목 없음)', text: d.body })
-            const short = d.body.trim().length < MIN_PIECE_CHARS ? ` 다만 ${MIN_PIECE_CHARS}자보다 짧아서 ‘내 글 편수’에는 아직 안 세요.` : ''
-            setNote(r === 'full' ? '책장이 가득 차서 책장에는 담지 못했어요. 책장에서 오래된 글을 지워 주세요.' : r === 'updated' ? '책장의 글을 새 내용으로 바꿨어요.' + short : '글을 책장에도 담았어요. 아래 ‘내 글 준비 확인’이 올라가요.' + short)
-            setOpen(false)
-        } catch { setMsg('글을 못 가져왔어요.') } finally { setBusy(false) }
-    }
-    async function fromRoom(r: SavedSession) {
-        setBusy(true); setMsg('')
-        try {
-            const st = await relayCheck(r.code, r.token, 0, 0)
-            const text = (st.lines ?? []).filter((l) => !l.sys).map((l) => l.t).join(' ')
-            if (!text) setMsg('이 방에는 아직 쓴 글이 없어요.')
-            else { onPick(text, shortTopic('', text)); setOpen(false) }
-        } catch { setMsg('방 이야기를 못 가져왔어요. 방이 닫혔을 수 있어요.') } finally { setBusy(false) }
-    }
-
-    return (
-        <div style={{ margin: '10px 0' }}>
-            <button className="linkbtn" type="button" onClick={() => void toggle()}>{open ? '목록 닫기' : '📥 내 글에서 가져오기'}</button>
-            {note && !open && <p role="status" style={{ margin: '6px 0', fontSize: 16, color: 'var(--ink-2)' }}>{note}</p>}
-            {open && (
-                <div style={{ marginTop: 8, border: '2px solid var(--ink-2)', padding: 12, background: '#fff', fontSize: 16, lineHeight: 1.6 }}>
-                    <p style={{ margin: '0 0 8px', color: 'var(--ink-2)' }}>작가의 책상 글을 고르면 ‘내 글 준비 확인’ 책장에도 담겨요. ‘주제 한 줄’ 모드에서는 제목(없으면 첫 문장)만 글칸에 가져와요. 글 전체는 ‘글 바탕으로 이어 쓰기’를 고르면 들어와요. 칸에서 고칠 수 있고, 진짜 이름·학교는 지워 주세요.</p>
-                    <b>📖 작가의 책상</b>
-                    {!deskKey && <p style={{ margin: '4px 0' }}>이 기기에서 책상에 들어간 적이 없어요. 작가의 책상에서 열쇠로 먼저 들어가 주세요.</p>}
-                    {deskKey && pieces && pieces.length === 0 && <p style={{ margin: '4px 0' }}>저장한 글이 아직 없어요.</p>}
-                    {deskKey && pieces?.map((it) => (
-                        <div key={it.id}><button className="linkbtn" type="button" disabled={busy} onClick={() => void fromDesk(it)}>{it.title || '제목 없음'} · {it.len}자</button></div>
-                    ))}
-                    <div style={{ marginTop: 10 }}><b>💬 이야기 교실</b></div>
-                    {rooms.length === 0 && <p style={{ margin: '4px 0' }}>이 기기에서 들어간 방이 없어요.</p>}
-                    {rooms.map((r) => (
-                        <div key={r.code + r.nickname}><button className="linkbtn" type="button" disabled={busy} onClick={() => void fromRoom(r)}>방 {r.code} · {r.nickname}</button></div>
-                    ))}
-                    {busy && <p role="status" style={{ margin: '6px 0' }}>가져오는 중…</p>}
-                    {msg && <p role="alert" style={{ margin: '6px 0', color: 'var(--tomato)' }}>{msg}</p>}
-                </div>
-            )}
-        </div>
-    )
-}
-
-const TOPIC_EXAMPLES = ['잃어버린 장갑을 찾는 하루', '처음 전학 온 날', '달에 사는 토끼의 편지']
-
 /* ───────── 퀘스트 ───────── */
 function QuestPanel({ toast, goDesk }: { toast: (m: string) => void; goDesk: () => void }) {
     const { writer, quests, activeQuestId, startQuest, setRawText, stamp, finishQuest, setActive, library } = useWriterStore()
@@ -415,7 +339,6 @@ function QuestPanel({ toast, goDesk }: { toast: (m: string) => void; goDesk: () 
     const [genre, setGenre] = useState<GenreId>('fairytale')
     const [seed, setSeed] = useState('')
     const [mode, setMode] = useState<'topic' | 'continue'>('topic')
-    const [useSamples, setUseSamples] = useState(false)
     const [warnOpen, setWarnOpen] = useState(false)
     const [topicShift, setTopicShift] = useState(0)
     // 선생님이 정한 글감 (교실에 들어간 학생만, 퀘스트 화면을 열 때 한 번만 묻는다)
@@ -438,7 +361,7 @@ function QuestPanel({ toast, goDesk }: { toast: (m: string) => void; goDesk: () 
         const g = getGenre(genre)
         const ready = libraryReadiness(library.map((x) => x.text))
         const canMake = seed.trim().length >= 5
-        const makeQuest = () => { startQuest(genre, buildPrompt(w.name, w.persona, genre, seed, { useLibrary: library.length > 0, mode, samples: useSamples ? library.slice(-MAX_SAMPLES).map((x) => x.text) : [] })); setSeed(''); setUseSamples(false); setChecks([false]); setCopied(false); setPaste('') }
+        const makeQuest = () => { startQuest(genre, buildPrompt(w.name, w.persona, genre, seed, { mode, samples: library.slice(-MAX_SAMPLES).map((x) => x.text) })); setSeed(''); setChecks([false]); setCopied(false); setPaste('') }
         return (
             <>
                 <p className="kicker">오늘의 퀘스트</p>
@@ -483,27 +406,16 @@ function QuestPanel({ toast, goDesk }: { toast: (m: string) => void; goDesk: () 
                             })()}
                         </div>
                     )}
-                    {mode === 'topic' && (
-                        <div className="chips" aria-label="예시 주제">
-                            <small>막막하면 눌러 보세요:</small>
-                            {TOPIC_EXAMPLES.map((t) => <button key={t} type="button" onClick={() => setSeed(t)}>{t}</button>)}
-                        </div>
-                    )}
-                    <SeedImport onPick={(full, topic) => setSeed(mode === 'continue' ? full.slice(0, MAX_SEED) : topic)} />
                 </section>
                 <section className="qcard">
                     <h3><span className="no">3</span>내 글 준비 확인</h3>
-                    <p className="why">AI가 내 말투를 배우려면 내 글이 여러 편 필요해요. 글은 ‘작가의 책상’과 ‘이야기 교실’에서 모여요.</p>
+                    <p className="why">AI가 내 말투를 배우려면 내 글이 여러 편 필요해요. ‘작가의 책상’과 ‘이야기 교실’에서 쓴 글은 저절로 모이고, 주문서에도 함께 담겨요.</p>
                     <div className="ready" role="status">
                         <div className="rbar" aria-hidden="true"><i style={{ width: `${ready.percent}%` }} /></div>
                         <p className="rnum"><b>{ready.current ? `${ready.current.emoji} ${ready.current.label}` : '🥚 아직 준비 중'}</b> · 내 글 {ready.pieces}편 · {ready.chars.toLocaleString()}자</p>
                         <p className="rmsg">{ready.current ? ready.current.msg : `${LIB_TIERS[0].pieces}편(${LIB_TIERS[0].chars}자 이상)이 되면 시작할 수 있어요.`}{ready.next && ready.current ? ` ${ready.next.emoji} ${ready.next.pieces}편이 되면 ‘${ready.next.label}’이에요.` : ''}</p>
                         {ready.short > 0 && <p className="rmsg">글자가 {MIN_PIECE_CHARS}자보다 짧은 글 {ready.short}편은 세지 않았어요. 조금만 더 써 볼까요?</p>}
                     </div>
-                    
-                    {library.length > 0 && (
-                        <label style={{ display: 'block', fontSize: 16, margin: '10px 0 0' }}><input type="checkbox" checked={useSamples} onChange={(e) => setUseSamples(e.target.checked)} /> 내 글 샘플도 주문서에 붙이기 (최근 {Math.min(library.length, MAX_SAMPLES)}편 · 파일을 올릴 수 없을 때)</label>
-                    )}
                 </section>
                 <div className="qgo">
                     <button className="qbtn" disabled={!canMake} onClick={() => (ready.tier < 0 ? setWarnOpen(true) : makeQuest())}>AI 주문서 만들기</button>
@@ -552,7 +464,6 @@ function QuestPanel({ toast, goDesk }: { toast: (m: string) => void; goDesk: () 
 
                 <li className={`step${copied ? ' done' : ''}`}><span className="no">2</span>
                     <h3>AI 주문서 복사하기</h3>
-                    {active.prompt.includes('첨부한 "내 글 모음"') && <FileGuide toast={toast} />}
                     <div className="promptbox" style={{ whiteSpace: 'pre-wrap' }}>{active.prompt}</div>
                     <p className="note" style={{ marginTop: 8 }}><b>{SAFETY_GUIDE.title}</b> — {SAFETY_GUIDE.intro}</p>
                     {SAFETY_GUIDE.checks.map((c, i) => (
@@ -640,7 +551,7 @@ function DexPanel({ doneGenres, level }: { doneGenres: Set<GenreId>; level: numb
             </ul>
             {GENRES.map((g) => (<div key={g.id} className="note"><b>{g.title}</b> — {g.traits.join(' · ')}</div>))}
             <h3 style={{ marginTop: 22 }}>내가 쓴 글 ({mine.length}편)</h3>
-            {!mine.length ? <div className="locked">책상이나 이야기 교실에서 쓴 글을 책장에 담으면 여기에 모여요.</div> : (
+            {!mine.length ? <div className="locked">책상이나 이야기 교실에서 글을 쓰면 여기에 저절로 모여요.</div> : (
                 <ul className="pages">
                     {mine.map((x) => (<li key={x.id}><span className="n">{x.source === 'desk' ? '책상' : '교실'}</span><span>{x.title}</span><span className="t">{x.text.length}자</span></li>))}
                 </ul>
@@ -701,34 +612,7 @@ function DeskPanel({ toast }: { toast: (m: string) => void }) {
     )
 }
 
-// 퀘스트 2단계: 내 글 모음 파일을 받아 AI에 올리는 방법 (주문서에 파일 문구가 있을 때만)
-function FileGuide({ toast }: { toast: (m: string) => void }) {
-    const { writer, quests, library } = useWriterStore()
-    const [bad, setBad] = useState<{ title: string; found: string }[]>([])
-    if (!writer) return null
-    const sources = exportSources(library, quests)
-    const download = () => {
-        const p = privacyProblems(sources, '')
-        setBad(p)
-        if (p.length) return toast('개인정보가 든 글이 있어요. 먼저 고쳐 주세요')
-        downloadText(`${writer.name}-내글모음.txt`, buildExportText(writer, sources))
-        toast('내려받았어요! AI에 올려 보세요')
-    }
-    return (
-        <div className="mission" style={{ margin: '12px 0' }}>
-            <b>먼저 내 글 모음 파일을 AI에 올려요</b>
-            <ol className="howto">
-                <li><button className="linkbtn" onClick={download}>내 글 모음 내려받기</button></li>
-                <li><b>ChatGPT:</b> 임시 채팅 말고 <b>프로젝트</b>를 만들고, &ldquo;소스&rdquo;에 파일을 올려요.</li>
-                <li><b>Gemini:</b> 노트북에서 &ldquo;소스 추가&rdquo;로 파일을 올려요.</li>
-                <li>그 프로젝트·노트북 안에서 아래 AI 주문서를 붙여넣어요.</li>
-            </ol>
-            {bad.map((p) => <p key={p.title} style={{ margin: '4px 0 0' }}>「{p.title}」에 개인정보({p.found})로 보이는 부분이 있어요. 글을 고치거나 책장에서 빼 주세요.</p>)}
-        </div>
-    )
-}
-
-// 내 글 책장: 책상·이야기 교실에서 보내 온 글 + 내려받기
+// 내 글 책장: 책상·이야기 교실에서 저절로 담긴 글 + 내려받기
 function LibrarySection({ toast }: { toast: (m: string) => void }) {
     const { writer, quests, library, removeFromLibrary } = useWriterStore()
     const [problems, setProblems] = useState<{ title: string; found: string }[]>([])
@@ -746,7 +630,7 @@ function LibrarySection({ toast }: { toast: (m: string) => void }) {
     return (
         <section className="lib" aria-label="내 글 책장">
             <h3>내 글 책장</h3>
-            <p className="lead">작가의 책상이나 이야기 교실에서 &ldquo;AI 작가에게 보여주기&rdquo;를 누른 글이 여기 모여요. 글이 쌓일수록 AI가 내 말투를 더 잘 따라 해요.</p>
+            <p className="lead">작가의 책상이나 이야기 교실에서 쓴 글이 저절로 여기 모여요. 글이 쌓일수록 AI가 내 말투를 더 잘 따라 해요.</p>
             {!library.length ? (
                 <div className="locked">아직 책장이 비어 있어요. <Link to="/desk" style={{ textDecoration: 'underline' }}>작가의 책상</Link>이나 <Link to="/together" style={{ textDecoration: 'underline' }}>이야기 교실</Link>에서 글을 써 보세요.</div>
             ) : (
@@ -762,7 +646,7 @@ function LibrarySection({ toast }: { toast: (m: string) => void }) {
             )}
             {problems.length > 0 && (
                 <div className="locked" role="alert">
-                    {problems.map((p) => <p key={p.title} style={{ margin: '0 0 4px' }}>「{p.title}」에 개인정보({p.found})로 보이는 부분이 있어요. 글을 고쳐서 다시 보여주거나, 책장에서 빼 주세요.</p>)}
+                    {problems.map((p) => <p key={p.title} style={{ margin: '0 0 4px' }}>「{p.title}」에 개인정보({p.found})로 보이는 부분이 있어요. 글을 고쳐서 다시 저장하거나, 책장에서 빼 주세요.</p>)}
                 </div>
             )}
             {sources.length > 0 && (
