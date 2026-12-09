@@ -4,7 +4,9 @@ import Footer from '../components/together/Footer'
 import DeskShelf from './DeskShelf'
 import DeskCollect from './DeskCollect'
 import { findSpellHints } from '../lib/spell'
-import { Link } from 'react-router-dom'
+import { Link, useNavigate } from 'react-router-dom'
+import { useAuthStore } from '../store/authStore'
+import { sendDeskToBook } from '../lib/writerBook'
 import { useWriterStore } from '../store/writerStore'
 import { MIN_PIECE_CHARS } from '../lib/writerPrompt'
 import '../lib/classlog'
@@ -47,6 +49,8 @@ export default function Desk() {
   const [savedAt, setSavedAt] = useState<string>('')
   const [busy, setBusy] = useState(false)
   const addToLibrary = useWriterStore(st => st.addToLibrary)
+  const user = useAuthStore(st => st.user)
+  const navigate = useNavigate()
   const [shown, setShown] = useState('')
   // 지금 쓰는 글을 AI 작가 책장에 복사한다 (이 기기 안에만 저장, 서버 요청 없음)
   const showWriter = () => {
@@ -115,6 +119,15 @@ export default function Desk() {
     if (joined.length > 200) { setErr('나다운 문장은 합쳐서 200자까지 모을 수 있어요'); return }
     setErr('')
     setPiece(p => ({ ...p, fav: joined }))
+  }
+
+  const toFlipbook = async () => {
+    if (!user) return
+    if (!piece.body.trim()) { setErr('본문을 먼저 써 주세요'); return }
+    setBusy(true); setErr('')
+    const id = await sendDeskToBook(user.id, piece.title.trim() || '제목 없음', session?.nickname ?? '', piece.body)
+    setBusy(false)
+    if (id) navigate(`/edit/${id}`); else setErr('플립북 만들기에 실패했어요. 다시 시도해 주세요')
   }
 
   const publish = async () => {
@@ -324,6 +337,7 @@ export default function Desk() {
                   <span>나다운 문장 {picks.length}개 선택됨</span>
                   <span className="acts">
                     <button className="btn sub" type="button" onClick={() => setTab('write')}>← 고쳐 쓰러 가기</button>
+                    {user && <button className="btn sub" type="button" disabled={busy} onClick={() => void toFlipbook()}>플립북으로 만들기</button>}
                     <a role="button" tabIndex={0} onClick={() => void publish()}>{busy ? '발행 중…' : '서재에 꽂기(발행) →'}</a>
                   </span>
                 </div>

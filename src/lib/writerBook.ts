@@ -42,3 +42,32 @@ export async function sendToBook(userId: string, writer: Writer, quest: QuestRec
     }
     return book.id
 }
+
+// 작가의 책상 글을 책으로: 표지 + 본문(문단을 모아 한 쪽 약 280자)
+export function buildDeskPages(title: string, author: string, body: string): string[] {
+    const pages: string[] = [`${title}\n\n글 · ${author}`]
+    let cur = ''
+    for (const para of body.split(/\n\s*\n/).map((p) => p.trim()).filter(Boolean)) {
+        if (cur && (cur + para).length > 280) { pages.push(cur); cur = '' }
+        cur = cur ? `${cur}\n\n${para}` : para
+        while (cur.length > 420) { pages.push(cur.slice(0, 420)); cur = cur.slice(420) }
+    }
+    if (cur) pages.push(cur)
+    return pages
+}
+
+export async function sendDeskToBook(userId: string, title: string, author: string, body: string): Promise<string | null> {
+    const { data: book, error } = await supabase
+        .from('books')
+        .insert({ user_id: userId, title, is_rtl: false, book_type: 'storybook' })
+        .select()
+        .single()
+    if (error || !book) { console.error('책 만들기 실패', error); return null }
+    const rows = buildDeskPages(title, author, body).map((content, i) => ({
+        book_id: book.id, page_number: i + 1,
+        text_layers: { content, imageFit: 'contain', fontSize: 22 }, layout_preset: 'full',
+    }))
+    const { error: pageError } = await supabase.from('pages').insert(rows)
+    if (pageError) { console.error('페이지 저장 실패', pageError); return null }
+    return book.id
+}

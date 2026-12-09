@@ -13,7 +13,7 @@ import { GENRES, getGenre } from '../data/genres'
 import { SAFETY_GUIDE } from '../data/safetyGuide'
 import { checkPrivacy, maskHits } from '../lib/privacyCheck'
 import { buildPrompt, libraryReadiness, LIB_TIERS, MIN_PIECE_CHARS, MAX_RAW, MAX_SAMPLES, MAX_SEED, MAX_TOPIC, MIN_REASON, STAMP_LABEL, STAMP_XP, xpForNext } from '../lib/writerPrompt'
-import { deskGet, deskList, loadDeskSession, type DeskPieceItem } from '../lib/desk'
+import { deskGet, deskList, loadDeskDraft, loadDeskSession, saveDeskDraft, DESK_COLORS, type DeskPieceItem } from '../lib/desk'
 import { loadHistory, relayCheck, type SavedSession } from '../lib/relay'
 import { sendToBook } from '../lib/writerBook'
 import { buildExportText, downloadText, exportSources, privacyProblems } from '../lib/writerLibrary'
@@ -591,6 +591,9 @@ function QuestPanel({ toast, goDesk }: { toast: (m: string) => void; goDesk: () 
 
 /* ───────── 도감 ───────── */
 function DexPanel({ doneGenres, level }: { doneGenres: Set<GenreId>; level: number }) {
+    const { quests, library } = useWriterStore()
+    const count = (id: GenreId) => quests.filter((q) => q.status === 'done' && q.genre === id).length
+    const mine = [...library].sort((a, b) => b.addedAt.localeCompare(a.addedAt))
     return (
         <>
             <p className="kicker">책장</p>
@@ -603,11 +606,18 @@ function DexPanel({ doneGenres, level }: { doneGenres: Set<GenreId>; level: numb
                         <li key={g.id} className={locked ? 'lk' : doneGenres.has(g.id) ? 'ok' : ''}>
                             <div className="cv">{g.emoji}</div><div className="nm">{g.title}</div>
                             {locked && <div className="reasontxt">Lv.{g.unlockLevel}에 열려요</div>}
+                            {!locked && count(g.id) > 0 && <div className="reasontxt">완성 {count(g.id)}편</div>}
                         </li>
                     )
                 })}
             </ul>
             {GENRES.map((g) => (<div key={g.id} className="note"><b>{g.title}</b> — {g.traits.join(' · ')}</div>))}
+            <h3 style={{ marginTop: 22 }}>내가 쓴 글 ({mine.length}편)</h3>
+            {!mine.length ? <div className="locked">책상이나 이야기 교실에서 쓴 글을 책장에 담으면 여기에 모여요.</div> : (
+                <ul className="pages">
+                    {mine.map((x) => (<li key={x.id}><span className="n">{x.source === 'desk' ? '책상' : '교실'}</span><span>{x.title}</span><span className="t">{x.text.length}자</span></li>))}
+                </ul>
+            )}
         </>
     )
 }
@@ -631,6 +641,17 @@ function DeskPanel({ toast }: { toast: (m: string) => void }) {
         if (id) { toast('책이 만들어졌어요!'); navigate(`/edit/${id}`) } else toast('책 만들기에 실패했어요. 다시 시도해 주세요')
     }
 
+    // 완성한 퀘스트 글을 작가의 책상 초안으로 넘기고 책상으로 이동 (거기서 다듬고 발행)
+    const toDesk = () => {
+        if (!q) return
+        const old = loadDeskDraft()
+        if (old && old.body.trim() && !window.confirm('책상에 쓰던 글이 있어요.\n그 글을 지우고 이 글로 바꿀까요?')) return
+        const body = q.stanzas.filter((s) => s.stamp !== 'discard').map((s) => s.fixedText || s.text).join('\n\n')
+        const deskGenre = q.genre === 'fairytale' ? '동화' : q.genre === 'poem' ? '시' : '일기'
+        saveDeskDraft({ id: null, title: title.trim() || `${writer?.name ?? ''}의 ${getGenre(q.genre).title}`, genre: deskGenre, memo: '{}', body, fav: '', color: DESK_COLORS[0], status: 'draft' })
+        navigate('/desk')
+    }
+
     return (
         <>
             <p className="kicker">책상</p>
@@ -643,7 +664,8 @@ function DeskPanel({ toast }: { toast: (m: string) => void }) {
                     </div>
                     {q && <ul className="pages">{q.stanzas.filter((s) => s.stamp !== 'discard').map((s, i) => (<li key={i}><span className="n">{i + 1}</span><span style={{ whiteSpace: 'pre-wrap' }}>{s.fixedText || s.text}</span><span className="t">{STAMP_LABEL[s.stamp!]}</span></li>))}</ul>}
                     <label className="dl"><dt>책 제목</dt><input className="wr-input" value={title} maxLength={30} onChange={(e) => setTitle(e.target.value)} placeholder="비워 두면 자동으로 지어요" /></label>
-                    {user ? <button className="linkbtn" disabled={busy || !q} onClick={send}>{busy ? '만드는 중…' : '플립북으로 보내기'}</button>
+                    <button className="linkbtn" disabled={!q} onClick={toDesk}>작가의 책상에서 다듬기</button>
+                    {user ? <button className="linkbtn" disabled={busy || !q} onClick={send}>{busy ? '만드는 중…' : '바로 플립북으로 보내기'}</button>
                         : <p className="note">책으로 저장하려면 <Link to="/login" style={{ textDecoration: 'underline' }}>로그인</Link>이 필요해요.</p>}
                 </>
             )}
