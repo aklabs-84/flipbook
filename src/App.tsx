@@ -15,6 +15,7 @@ import Together from './pages/Together'
 import Desk from './pages/Desk'
 import Profile from './pages/Profile'
 import Navbar from './components/Navbar'
+import { startSync, stopSync } from './lib/writerSync'
 
 // Layout component to conditionally show Navbar
 function Layout({ children }: { children: React.ReactNode }) {
@@ -34,14 +35,19 @@ function App() {
     const { setSession } = useAuthStore()
 
     useEffect(() => {
+        // 로그인한 사람이면 AI 작가 기록을 계정 서랍과 합쳐 맞춘다 (같은 사람이면 한 번만 시작됨)
+        const sync = (uid: string | undefined) => { if (uid) startSync(uid); else stopSync() }
+
         supabase.auth.getSession().then(({ data: { session } }) => {
             setSession(session)
+            sync(session?.user.id)
         })
 
         const {
             data: { subscription },
         } = supabase.auth.onAuthStateChange((_event, session) => {
             setSession(session)
+            sync(session?.user.id)
         })
 
         return () => subscription.unsubscribe()

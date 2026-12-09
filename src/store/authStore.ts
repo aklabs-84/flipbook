@@ -14,6 +14,7 @@ interface AuthState {
 }
 
 import { supabase } from '../lib/supabase'
+import { syncAndClearOnSignOut } from '../lib/writerSync'
 
 export const useAuthStore = create<AuthState>((set) => ({
     user: null,
@@ -49,6 +50,8 @@ export const useAuthStore = create<AuthState>((set) => ({
     },
 
     signOut: async () => {
+        // 로그아웃 전에 내 AI 작가 기록을 계정 서랍에 올리고, 올린 뒤에만 이 브라우저에서 지운다
+        try { await syncAndClearOnSignOut() } catch { /* 올리지 못해도 로그아웃은 진행 */ }
         await supabase.auth.signOut()
         set({ user: null, session: null })
     }
