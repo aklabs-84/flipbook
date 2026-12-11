@@ -264,6 +264,7 @@ export default function Viewer() {
                     <Book
                         onFlipPage={playPageFlip}
                         isLocked={true}
+                        showRestart
                         typingSpeed={typingSpeed}
                         isTypewriterEnabled={isTypewriterEnabled}
                     />

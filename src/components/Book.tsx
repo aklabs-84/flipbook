@@ -14,6 +14,7 @@ interface BookProps {
     typingSpeed?: number
     isTypewriterEnabled?: boolean
     canDraw?: boolean // 편집 화면의 이미지·PDF 책에서 쪽마다 [그리기] 버튼을 켠다
+    showRestart?: boolean // 책 읽기 화면: 뒤표지에 [처음부터 다시 보기] 버튼
 }
 
 // Helper to normalize content into a single array
@@ -26,7 +27,7 @@ type BookPageData =
     | { type: 'back-cover'; id: string }
     | { type: 'padding'; id: string }
 
-export default function Book({ onUpdateLayers, onPageClick, command, isLocked, onFlipPage, typingSpeed = 50, isTypewriterEnabled = true, canDraw }: BookProps) {
+export default function Book({ onUpdateLayers, onPageClick, command, isLocked, onFlipPage, typingSpeed = 50, isTypewriterEnabled = true, canDraw, showRestart }: BookProps) {
     const {
         pages,
         currentLeaf,
@@ -168,6 +169,12 @@ export default function Book({ onUpdateLayers, onPageClick, command, isLocked, o
         onFlipPage?.()
     }
 
+    const goToFirstView = () => {
+        flipTo(0)
+        setMobileSide('left')
+        onFlipPage?.()
+    }
+
     const SWIPE_ENABLED = isMobile && isLocked
 
     const handleTouchStart = (e: React.TouchEvent) => {
@@ -232,6 +239,17 @@ export default function Book({ onUpdateLayers, onPageClick, command, isLocked, o
                         <div className="text-xl font-serif text-[#A1887F] tracking-widest mt-4">
                             THE END
                         </div>
+                    )}
+
+                    {isBack && showRestart && (
+                        <button
+                            type="button"
+                            onClick={goToFirstView}
+                            className="mt-8 flex items-center gap-3 px-8 py-4 rounded-2xl bg-[#EFEBE9] text-[#5D4037] text-3xl font-bold shadow-lg hover:bg-white active:scale-95 transition-all"
+                        >
+                            <svg xmlns="http://www.w3.org/2000/svg" fill="none" viewBox="0 0 24 24" strokeWidth={2.5} stroke="currentColor" className="w-8 h-8"><path strokeLinecap="round" strokeLinejoin="round" d="M9 15L3 9m0 0l6-6M3 9h12a6 6 0 010 12h-3" /></svg>
+                            처음부터 다시 보기
+                        </button>
                     )}
                 </div>
 
