@@ -75,7 +75,7 @@ export default function Gallery() {
                 ) : (
                     <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-8">
                         {books.map(book => (
-                            <Link key={book.id} to={`/view/${book.id}`} className="group block">
+                            <Link key={book.id} to={`/view/${book.id}`} state={{ from: '/gallery' }} className="group block">
                                 <div className="bg-white rounded-[2rem] overflow-hidden shadow-[0_10px_30px_-10px_rgba(0,0,0,0.1)] hover:shadow-[0_20px_40px_-10px_rgba(0,0,0,0.15)] transition-all duration-300 transform group-hover:-translate-y-2 h-[380px] flex flex-col border border-gray-100 group-hover:border-mustard-yellow/50 relative">
 
                                     {/* Cover Image Area */}

@@ -1,5 +1,5 @@
 import { useEffect, useState } from 'react'
-import { useParams, Link } from 'react-router-dom'
+import { useParams, useLocation, Link } from 'react-router-dom'
 import { useBookStore } from '../store/bookStore'
 import { useUIStore } from '../store/uiStore'
 import { useAuthStore } from '../store/authStore'
@@ -13,6 +13,8 @@ import { Volume2, BookOpen, MousePointer } from 'lucide-react'
 
 export default function Viewer() {
     const { bookId } = useParams()
+    // 갤러리에서 들어온 경우, 나가기를 누르면 갤러리로 돌아간다
+    const fromGallery = useLocation().state?.from === '/gallery'
     const {
         fetchBookDetails,
         resetBook,
@@ -144,7 +146,7 @@ export default function Viewer() {
             <header className="absolute top-0 left-0 right-0 h-14 md:h-20 flex items-start pt-3 md:pt-6 px-3 md:px-6 justify-between z-10 pointer-events-none">
                 <div className="pointer-events-auto flex items-center gap-1.5 md:gap-2 min-w-0">
                     <Link
-                        to={user ? '/dashboard' : '/gallery'}
+                        to={fromGallery || !user ? '/gallery' : '/dashboard'}
                         className="group flex items-center gap-1.5 md:gap-2 bg-white/80 backdrop-blur-md border border-white/50 px-2.5 md:px-4 py-1.5 md:py-2 rounded-2xl shadow-sm hover:shadow-md hover:bg-white transition-all text-earth-brown hover:text-carrot-orange shrink-0"
                     >
                         <svg xmlns="http://www.w3.org/2000/svg" fill="none" viewBox="0 0 24 24" strokeWidth={2.5} stroke="currentColor" className="w-4 h-4 transition-transform group-hover:-translate-x-1">
