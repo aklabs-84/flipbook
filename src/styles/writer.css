@@ -418,3 +418,7 @@ to{transform:rotate(-12deg) scale(1);opacity:1}
 .wr .gsel{display:inline-flex;align-items:center;gap:8px;margin:0 0 10px;font-size:16px}
 .wr .gsel select{font-size:16px;padding:4px 8px;border:2px solid var(--ink);background:var(--paper)}
 @media (max-width:420px){.wr .gdex{gap:8px}.wr .wk-bar button{padding:6px 12px}}
+
+.wr .lookpv{position:sticky;top:0;z-index:5;display:flex;align-items:center;gap:12px;background:var(--page);padding:8px 0;border-bottom:1px dashed var(--line);margin-bottom:8px}
+.wr .lookpv svg{width:110px;height:auto;flex:none;background:var(--wall);border-radius:8px}
+.wr .lookpv span{font-size:14px;color:var(--ink-2)}

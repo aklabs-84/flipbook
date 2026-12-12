@@ -75,7 +75,7 @@ export default function WriterTeacher() {
 
     async function saveTopic(c: ClassSummary) {
         const ok = await run(async () => { await teacherSetTopic(tc, c.code, topic); return true })
-        if (ok) setInfo(topic.trim() ? '오늘의 글감을 저장했어요. 학생이 퀘스트 화면을 열면 보여요.' : '오늘의 글감을 지웠어요. 학생에게는 자동 글감이 나와요.')
+        if (ok) setInfo(topic.trim() ? '오늘의 글감을 저장했어요. 학생이 작가의 책상을 열면 보여요.' : '오늘의 글감을 지웠어요. 학생에게는 자동 글감이 나와요.')
     }
 
     async function remove(s: ClassStudent) {
@@ -96,7 +96,6 @@ export default function WriterTeacher() {
         if (ok) { setOpen(null); await loadClasses() }
     }
 
-    const total = (s: ClassStudent) => s.adopt + s.fix + s.discard
 
     return (
         <div className="wr">
@@ -165,21 +164,17 @@ export default function WriterTeacher() {
                             <div className="tcwrap">
                                 <table className="tctable">
                                     <thead><tr>
-                                        <th>별명</th><th>작가</th><th>레벨</th><th>채택</th><th>고침</th><th>버림</th>
-                                        <th title="도장 중 고침 비율">고침 비율</th><th>끝낸 퀘스트</th><th>책장 글</th><th>마지막 활동</th><th></th>
+                                        <th>별명</th><th>작가</th><th>레벨</th><th>책장 글</th><th>마지막 활동</th><th></th>
                                     </tr></thead>
                                     <tbody>
                                         {students.map((s) => {
                                             const a = ago(s.updated_at)
-                                            const t = total(s)
                                             return (
                                                 <tr key={s.id}>
                                                     <td><b>{s.nickname}</b></td>
                                                     <td>{s.writer || '-'}</td>
                                                     <td>Lv.{s.level}</td>
-                                                    <td>{s.adopt}</td><td>{s.fix}</td><td>{s.discard}</td>
-                                                    <td>{t ? `${Math.round((s.fix / t) * 100)}%` : '-'}</td>
-                                                    <td>{s.quests}</td><td>{s.library}</td>
+                                                    <td>{s.library}</td>
                                                     <td style={a.slow ? { color: 'var(--tomato)', fontWeight: 700 } : undefined}>{a.text}</td>
                                                     <td><button className="linkbtn" disabled={busy} onClick={() => remove(s)}>내보내기</button></td>
                                                 </tr>
@@ -189,7 +184,7 @@ export default function WriterTeacher() {
                                 </table>
                             </div>
                         )}
-                        <p className="note">채택은 AI 글을 그대로 쓴 도장, 고침은 직접 고쳐 쓴 도장, 버림은 쓰지 않기로 한 도장이에요. 고침 비율이 높을수록 직접 손봤다는 뜻이에요.</p>
+                        <p className="note">레벨은 학생이 글을 새로 써서 책장에 넣을 때 올라요. 글 내용은 보이지 않고 숫자만 보여요.</p>
                     </div>
                 )}
             </div>

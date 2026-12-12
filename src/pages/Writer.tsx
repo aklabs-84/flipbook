@@ -308,7 +308,7 @@ function Room() {
                             <button type="button" className="fullbtn" onClick={() => { setOpen(false); setReading(null) }} aria-label="방으로 돌아가기">← 방으로</button>
                             {reading ? <ReadView item={reading} onBack={() => setReading(null)} toast={showToast} />
                                 : <>
-                                    {view === 'dex' && <DexPanel onRead={setReading} toast={showToast} />}
+                                    {view === 'dex' && <DexPanel onRead={setReading} toast={showToast} onOpenSheet={() => go('writer')} />}
                                     {view === 'writer' && <SheetPanel toast={showToast} mood={preview ?? 'idle'} onMood={setPreview} />}
                                 </>}
                         </aside>
@@ -380,7 +380,7 @@ function WorkList({ items, onRead, onRemove }: { items: LibraryItem[]; onRead: (
     )
 }
 
-function DexPanel({ onRead, toast }: { onRead: (x: LibraryItem) => void; toast: (m: string) => void }) {
+function DexPanel({ onRead, toast, onOpenSheet }: { onRead: (x: LibraryItem) => void; toast: (m: string) => void; onOpenSheet: () => void }) {
     const { library, removeFromLibrary } = useWriterStore()
     const [sel, setSel] = useState<string | null>(null)
     const mine = [...library].sort((a, b) => b.addedAt.localeCompare(a.addedAt))
@@ -406,19 +406,22 @@ function DexPanel({ onRead, toast }: { onRead: (x: LibraryItem) => void; toast: 
             </ul>
             <h3 style={{ marginTop: 22 }}>{sel ?? '내가 쓴 글'} ({shown.length}편)</h3>
             {!shown.length ? <div className="locked">{sel ? `${sel} 글이 아직 없어요. 작가의 책상에서 ${sel}를 써 보세요.` : '책상이나 이야기 교실에서 글을 쓰면 여기에 저절로 모여요.'}</div> : <WorkList items={shown} onRead={onRead} onRemove={(x) => removeFromLibrary(x.id)} />}
-            <ExportSection toast={toast} />
+            <ExportSection toast={toast} onOpenSheet={onOpenSheet} />
         </>
     )
 }
 
 
 // 내 글 책장: 책상·이야기 교실에서 저절로 담긴 글 + 내려받기
-function ExportSection({ toast }: { toast: (m: string) => void }) {
+function ExportSection({ toast, onOpenSheet }: { toast: (m: string) => void; onOpenSheet: () => void }) {
     const { writer, quests, library } = useWriterStore()
     const [problems, setProblems] = useState<{ title: string; found: string }[]>([])
     if (!writer) return null
     const sources = exportSources(library, quests)
     if (!sources.length) return null
+    const saved = loadAnswers()
+    const ivDone = QUESTIONS.every((q) => isDone(q, saved))
+    const ivStarted = Object.keys(saved).length > 0
 
     const download = () => {
         const bad = privacyProblems(sources, '')
@@ -431,7 +434,7 @@ function ExportSection({ toast }: { toast: (m: string) => void }) {
     return (
         <section className="lib" aria-label="내 글 모음 내려받기">
             <h3>AI에게 내 말투 알려 주기</h3>
-            <p className="lead">글이 쌓일수록 AI가 내 말투를 더 잘 따라 해요. 글 모음을 파일로 내려받아 AI에 올려 보세요.</p>
+            <p className="lead">AI에게 재료 두 가지를 함께 주면 내 말투를 더 잘 따라 해요. ① 내가 쓴 글 모음 ② 작가 설정서 인터뷰 답안.</p>
             {problems.length > 0 && (
                 <div className="locked" role="alert">
                     {problems.map((p) => <p key={p.title} style={{ margin: '0 0 4px' }}>「{p.title}」에 개인정보({p.found})로 보이는 부분이 있어요. 글을 고쳐서 다시 저장하거나, 위 목록에서 빼 주세요.</p>)}
@@ -440,11 +443,14 @@ function ExportSection({ toast }: { toast: (m: string) => void }) {
             <p className="note">특징 카드와 함께 글 {sources.length}편을 파일 하나로 내려받아요. 내려받기 전에 이름·학교·전화번호가 없는지 자동으로 살펴봐요.</p>
             <button className="linkbtn" onClick={download}>내 글 모음 내려받기</button>
             <ol className="howto">
-                <li><b>ChatGPT:</b> 프로젝트를 만들고 &ldquo;파일 추가&rdquo;로 이 파일을 올려요.</li>
-                <li><b>Gemini:</b> 노트북(NotebookLM)을 만들고 &ldquo;소스 추가&rdquo;로 이 파일을 올려요.</li>
-                <li>그다음 그 프로젝트·노트북 안에서 AI에게 첫 문장을 부탁해요. (작가의 책상 ② 단계에서 부탁 말을 복사할 수 있어요)</li>
-                <li>파일을 올릴 수 없다면 파일을 열어 글 몇 편을 주문서 아래에 붙여 넣어도 돼요.</li>
+                <li><b>재료 ①</b> 위 &ldquo;내 글 모음 내려받기&rdquo;로 파일을 받아요.</li>
+                <li><b>재료 ②</b> 작가 설정서에서 인터뷰를 마치고 &ldquo;복사&rdquo;를 눌러 부탁 글을 가져와요. {ivDone ? '인터뷰를 마쳤어요!' : ivStarted ? '인터뷰를 아직 다 못 했어요.' : '아직 인터뷰를 안 했어요.'}</li>
+                <li><b>ChatGPT:</b> 프로젝트를 만들고 &ldquo;파일 추가&rdquo;로 ①을 올린 뒤, 그 안에 ②를 붙여 넣어요.</li>
+                <li><b>Gemini:</b> 노트북(NotebookLM)을 만들고 &ldquo;소스 추가&rdquo;로 ①을 올린 뒤, 채팅에 ②를 붙여 넣어요.</li>
+                <li>첫 문장이 필요할 때는 작가의 책상 ② 단계에서 부탁 말을 복사해 같은 프로젝트·노트북에 붙여요.</li>
+                <li>파일을 올릴 수 없다면 파일을 열어 글 몇 편을 부탁 글 아래에 붙여 넣어도 돼요.</li>
             </ol>
+            <button className="linkbtn" onClick={onOpenSheet}>{ivDone ? '작가 설정서에서 인터뷰 답안 복사하기' : ivStarted ? '작가 설정서에서 인터뷰 이어서 하기' : '작가 설정서에서 인터뷰 하기'}</button>
         </section>
     )
 }
@@ -503,6 +509,10 @@ function SheetPanel({ toast, mood, onMood }: { toast: (m: string) => void; mood:
             </div>
             {interview && <Interview look={normalizeLook(w.look)} temper={getTemper(w.persona)} onClose={() => { setInterview(false); requestAnimationFrame(() => entryRef.current?.focus()) }} />}
             <div className="dl"><dt>모습 꾸미기</dt>
+                <div className="lookpv" aria-label="바뀐 모습 미리보기">
+                    <svg viewBox={CHAR_VIEWBOX} role="img" aria-label="지금 내 작가 모습"><Character look={normalizeLook(w.look)} mood={mood} temper={getTemper(w.persona)} /></svg>
+                    <span>고르면 바로 바뀌어요</span>
+                </div>
                 <LookEditor look={normalizeLook(w.look)} level={w.level} onChange={updateLook} mood={mood} onMood={onMood} />
             </div>
             <p className="note">이 기기의 브라우저에 저장돼요. 다른 기기에서는 보이지 않아요.</p>
@@ -545,7 +555,7 @@ function ClassSection({ toast }: { toast: (m: string) => void }) {
             {m ? (
                 <>
                     <p className="note" style={{ marginTop: 6 }}>켜져 있어요 · 교실 {m.code} · 별명 <b>{m.nickname}</b></p>
-                    <p className="note">레벨, 도장 수 같은 <b>숫자만</b> 가요. 내가 쓴 글은 가지 않아요.</p>
+                    <p className="note"><b>레벨과 글 수 같은 숫자만</b> 가요. 내가 쓴 글은 가지 않아요.</p>
                     <div className="resetrow">
                         <button className="linkbtn" disabled={busy} onClick={async () => { setBusy(true); await sendReport(m); setBusy(false); toast('숫자를 보냈어요') }}>지금 숫자 보내기</button>
                         <button className="linkbtn" disabled={busy} onClick={off}>끄기</button>
