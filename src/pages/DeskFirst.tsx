@@ -1,5 +1,7 @@
 import { useEffect, useMemo, useRef, useState, type ReactNode } from 'react'
 import { DESK_GENRES } from '../lib/desk'
+import { Link } from 'react-router-dom'
+import { QUESTIONS, buildSheet, isDone, loadAnswers } from '../data/interview'
 import { fetchClassTopic, loadMembership } from '../lib/writerClass'
 
 const MAX_FIRST = 200
@@ -90,6 +92,13 @@ export default function DeskFirst({
     try { await navigator.clipboard.writeText(text); setCopied(key); window.setTimeout(() => setCopied(''), 2500) } catch { setCopied('') }
   }
   const askText = `${genre}로 쓸 이야기의 첫 문장을 딱 한 문장만 써 줘.${topic.trim() ? ` 글감은 "${topic.trim()}"이야.` : ''} 초등학생이 이어서 쓸 수 있게, 뒷이야기는 쓰지 말고 첫 문장만 줘.`
+  // 작가 설정서 인터뷰 답안(이 기기에 저장됨)이 있으면 "내 말투로" 부탁하는 글을 따로 만든다
+  const answered = useMemo(() => {
+    const a = loadAnswers(); const qs = QUESTIONS.filter(q => q.t !== 'ai')
+    return { a, done: qs.filter(q => isDone(q, a)).length, total: qs.length }
+  }, [])
+  const hasSheet = answered.done >= 5
+  const sheetAskText = `나는 중학생이고, 아래는 내가 글쓰기 설문에 답한 내용이야. 이 답안을 읽고 내 말투와 취향을 파악해서, ${askText}\n\n--- 내 답안 ---\n${buildSheet(answered.a)}`
   const hintText = `내가 쓰고 있는 이야기의 첫 문장은 "${first}"이야. 이야기를 대신 써 주지 말고, 다음에 무슨 일이 일어날지 떠올릴 수 있게 질문만 3개 해 줘.`
 
   const start = () => {
@@ -152,7 +161,20 @@ export default function DeskFirst({
                 </>
               ) : (
                 <>
-                  <p className="e2p">쓰고 있는 AI(Gemini 등)에 아래 말을 붙여 넣어요.</p>
+                  {hasSheet ? (
+                    <div className="e2sheet2">
+                      <b>내 작가 설정서로 부탁하기</b>
+                      <p>인터뷰에서 쓴 내 답안이 들어 있어서, AI가 내 말투로 첫 문장을 써 줘요. 인터뷰로 만든 "내 AI 작가"가 있으면 그 AI에게 아래 짧은 말만 해도 돼요.</p>
+                      <button className="btn big" type="button" onClick={() => void copyText('sheet', sheetAskText)}>{copied === 'sheet' ? '복사했어요 ✓' : '내 답안 + 부탁 글 복사하기'}</button>
+                    </div>
+                  ) : (
+                    <div className="e2sheet2">
+                      <b>내 말투로 받고 싶나요?</b>
+                      <p>작가 설정서 인터뷰를 하면 AI가 내 말투와 취향에 맞는 첫 문장을 써 줘요. 안 해도 괜찮아요.</p>
+                      <Link className="btn sub" to="/writer">인터뷰 하러 가기</Link>
+                    </div>
+                  )}
+                  <p className="e2p">{hasSheet ? '아니면 짧게, 쓰고 있는 AI에 아래 말만 붙여 넣어요.' : '쓰고 있는 AI(Gemini 등)에 아래 말을 붙여 넣어요.'}</p>
                   <p className="e2ask">{askText}</p>
                   <button className="btn sub" type="button" onClick={() => void copyText('ask', askText)}>{copied === 'ask' ? '복사했어요 ✓' : '부탁할 말 복사하기'}</button>
                   <label className="e2lab" htmlFor="e2paste">AI가 준 첫 문장을 붙여넣어요</label>

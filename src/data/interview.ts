@@ -72,9 +72,14 @@ export function questionTitle(q: Question, answers: Answers): string {
 export const hasPrivacy = (text: string) => checkPrivacy(text).length > 0
 const mask = (text: string) => maskHits(text, checkPrivacy(text))
 
-export function buildCopyText(answers: Answers): string {
-    const sheet = CHAPTERS.map((chapter, i) => `[${chapter}]\n` + QUESTIONS.filter((q) => q.c === i && q.t !== 'ai')
+// 내 답안 목록(개인정보는 가려서). 지침서 만들기와 작가의 책상 부탁 글이 함께 쓴다
+export function buildSheet(answers: Answers): string {
+    return CHAPTERS.map((chapter, i) => `[${chapter}]\n` + QUESTIONS.filter((q) => q.c === i && q.t !== 'ai')
         .map((q) => `${q.n}. ${q.k}: ${mask(answerValue(q, answers)) || '(답 안 함)'}`).join('\n')).join('\n\n')
+}
+
+export function buildCopyText(answers: Answers): string {
+    const sheet = buildSheet(answers)
     return `너는 "나를 닮은 AI 작가"를 설계하는 도우미야. 나는 중학생이고, 아래는 내가 설문에 이미 답한 내용이야. 설문 질문을 다시 하지 마.
 
 1단계: 내 답과 글(20·21번)을 분석해 "내 글 특징 카드"를 쉬운 말 4~5줄(말투, 문장 길이, 자주 쓰는 말, 눈에 띄는 버릇)로 보여 주고, "이 카드가 진짜 나 같아?" 하나만 물어봐. (보기: ① 완전 나야 ② 거의 맞는데 한 군데 달라 ③ 별로 안 닮았어) 대답을 기다려.

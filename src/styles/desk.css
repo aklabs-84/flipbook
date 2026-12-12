@@ -405,3 +405,8 @@
 .dk .e2teach button{min-height:40px;padding:0 16px;border:1.5px solid var(--ink);background:var(--paper);font:700 16px 'Pretendard Variable',sans-serif;cursor:pointer}
 .dk .e2teach button:hover:not(:disabled){background:var(--ink);color:var(--paper)}
 .dk .e2teach button:disabled{opacity:.6;cursor:default}
+
+.dk .e2sheet2{margin:0 0 14px;padding:12px 14px;border:1.5px solid var(--pine);background:color-mix(in srgb,var(--pine) 8%,var(--paper))}
+.dk .e2sheet2 b{font-size:16px;color:var(--pine)}
+.dk .e2sheet2 p{margin:2px 0 10px;font-size:15px;line-height:1.6;word-break:keep-all}
+.dk .e2sheet2 .btn{display:inline-flex;align-items:center;text-decoration:none}
