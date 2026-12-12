@@ -345,3 +345,56 @@
 .dk .ms.solo .ft{flex-wrap:wrap;gap:12px}
 .dk .privacy{margin:16px 0 0;font-size:15px;color:var(--mute)}
 @media(max-width:560px){.dk .modebar button{font-size:17px;padding:10px 8px}.dk .fsteps{font-size:14px;gap:4px}.dk .fsteps li{flex-direction:column;gap:4px;text-align:center;flex:1}.dk .ms.solo .ft .btn.big{width:100%}}
+
+/* ── 첫 문장 이어 쓰기: 원고지 책상 (왼쪽 메뉴 + 오른쪽 원고지) — DESIGN.md E2 ── */
+.dk .stage:has(.e2){max-width:1500px;display:block}
+.dk .e2{display:grid;grid-template-columns:340px 1fr;gap:24px;align-items:start;transition:grid-template-columns .3s}
+.dk .e2.fold{grid-template-columns:0 1fr;gap:0}
+.dk .e2side{overflow:hidden;min-width:0}
+.dk .e2.fold .e2side{visibility:hidden}
+.dk .e2in{width:340px;background:var(--paper);border:1.5px solid var(--ink);padding:18px 18px 14px}
+.dk .e2steps{list-style:none;margin:0 0 16px;padding:0;display:grid;grid-template-columns:1fr 1fr;gap:4px 8px}
+.dk .e2steps button{display:flex;align-items:center;gap:8px;width:100%;min-height:44px;border:0;background:none;color:var(--mute);font:500 15px 'Pretendard Variable',sans-serif;cursor:pointer;text-align:left;padding:0;word-break:keep-all}
+.dk .e2steps button:disabled{opacity:.45;cursor:default}
+.dk .e2steps i{flex:none;width:26px;height:26px;border-radius:50%;border:1.5px solid var(--line);display:flex;align-items:center;justify-content:center;font:700 13px/1 'Pretendard Variable',sans-serif}
+.dk .e2steps li.now button{color:var(--ink);font-weight:700}
+.dk .e2steps li.now i{background:var(--red);border-color:var(--red);color:#fff}
+.dk .e2steps li.done i{background:var(--pine);border-color:var(--pine);color:var(--paper)}
+.dk .e2 h2{font:700 22px/1.4 'Gowun Batang',serif;margin:0 0 6px;word-break:keep-all}
+.dk .e2p{margin:0 0 10px;font-size:16px;color:var(--mute);word-break:keep-all}
+.dk .e2lab{display:block;margin:16px 0 6px;font-weight:700;font-size:16px}
+.dk .e2in1{display:block;width:100%;border:1.5px solid var(--ink);background:transparent;color:var(--ink);padding:10px 12px;font:400 17px/1.6 'Gowun Batang',serif;resize:vertical}
+.dk .e2chips{display:flex;flex-wrap:wrap;gap:8px}
+.dk .e2chips button{min-height:44px;padding:0 16px;border:1.5px solid var(--line);background:transparent;color:var(--ink);font:500 16px 'Pretendard Variable',sans-serif;cursor:pointer}
+.dk .e2chips button[aria-pressed="true"]{background:var(--ink);color:var(--paper);border-color:var(--ink)}
+.dk .e2ask{margin:0 0 8px;padding:10px 12px;border:1.5px dashed var(--line);font:400 16px/1.6 'Gowun Batang',serif}
+.dk .e2first{margin:0 0 8px;padding:0 0 10px;border-bottom:2px solid var(--red);font:700 19px/1.7 'Gowun Batang',serif;color:var(--red)}
+.dk .e2count{margin:0 0 8px;font-size:16px}
+.dk .e2hints{list-style:none;margin:10px 0 0;padding:0;font-size:15px}
+.dk .e2hints li{display:flex;justify-content:space-between;align-items:center;gap:8px;border-top:1px solid var(--line);padding:4px 0}
+.dk .e2nav{display:flex;justify-content:space-between;align-items:center;margin-top:16px;gap:8px}
+.dk .e2save{display:flex;flex-direction:column;align-items:flex-start;gap:6px;margin-top:16px}
+.dk .e2priv{margin:12px 0 0;font-size:14px;color:var(--mute)}
+.dk .e2main{min-width:0}
+.dk .e2tool{display:flex;justify-content:space-between;align-items:center;gap:8px;flex-wrap:wrap;margin-bottom:8px}
+.dk .e2zoom{display:inline-flex;align-items:center;gap:6px;font-size:15px;color:var(--mute)}
+.dk .e2zoom .btn{min-width:44px;padding:0 10px}
+.dk .e2sheet{position:relative;background:var(--paper);box-shadow:0 1px 0 var(--line),0 18px 40px -22px rgba(60,40,10,.35);padding:22px 22px 26px}
+.dk .e2head{display:flex;justify-content:space-between;align-items:baseline;gap:10px;flex-wrap:wrap;margin-bottom:12px}
+.dk .e2head b{font:700 24px 'Gowun Batang',serif}
+.dk .e2head span{font-size:15px;color:var(--mute)}
+.dk .wj{position:relative;display:grid;grid-template-columns:repeat(var(--c),1fr);container-type:inline-size;border-top:1.5px solid var(--wl);border-left:1.5px solid var(--wl);--wl:color-mix(in srgb,var(--red) 45%,var(--paper))}
+.dk .wc{aspect-ratio:1;border-right:1.5px solid var(--wl);border-bottom:1.5px solid var(--wl);display:flex;align-items:center;justify-content:center;font:400 calc(58cqw / var(--c))/1 'Gowun Batang',serif;color:var(--ink);min-width:0;overflow:hidden}
+.dk .wc.wf{color:var(--red);font-weight:700}
+.dk .wc.cur{box-shadow:inset 0 -3px 0 var(--red);animation:wjblink 1s steps(2) infinite}
+@keyframes wjblink{50%{box-shadow:none}}
+@media(prefers-reduced-motion:reduce){.dk .wc.cur{animation:none}.dk .e2{transition:none}}
+.dk .wjin{position:absolute;inset:0;z-index:2;width:100%;height:100%;opacity:0;resize:none;border:0;padding:0;font-size:16px;cursor:text;overflow:hidden}
+.dk .e2empty{margin:10px 0 0;color:var(--mute);font-size:16px}
+.dk .e2stamp{position:absolute;right:26px;bottom:20px;transform:rotate(-8deg);border:3px solid var(--red);color:var(--red);font:700 24px 'Gowun Batang',serif;padding:6px 14px;border-radius:50%/60%;opacity:.85;pointer-events:none}
+@media(max-width:860px){
+  .dk .e2,.dk .e2.fold{grid-template-columns:1fr;gap:12px}
+  .dk .e2.fold .e2side{display:none}
+  .dk .e2in{width:100%}
+  .dk .e2sheet{padding:14px}
+}

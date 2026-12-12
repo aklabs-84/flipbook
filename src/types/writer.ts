@@ -76,4 +76,6 @@ export interface LibraryItem {
     title: string
     text: string
     addedAt: string
+    // 작가의 책상 장르(일기·동화·시…). 예전에 담긴 글에는 없다
+    genre?: string
 }

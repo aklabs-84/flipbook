@@ -10,16 +10,13 @@ import { QUESTIONS, clearAnswers, isDone, loadAnswers } from '../data/interview'
 import { DEFAULT_LOOK, SAMPLES, normalizeLook } from '../data/charParts'
 import { EVENT_MOOD, getTemper, moodLine } from '../lib/writerLook'
 import { GENRES, getGenre } from '../data/genres'
-import { SAFETY_GUIDE } from '../data/safetyGuide'
-import { topicOfDay } from '../data/dailyTopics'
-import { checkPrivacy, maskHits } from '../lib/privacyCheck'
-import { buildPrompt, libraryReadiness, LIB_TIERS, MIN_PIECE_CHARS, MAX_RAW, MAX_SAMPLES, MAX_SEED, MAX_TOPIC, MIN_REASON, STAMP_LABEL, STAMP_XP, xpForNext } from '../lib/writerPrompt'
-import { loadDeskDraft, saveDeskDraft, DESK_COLORS } from '../lib/desk'
+import { STAMP_LABEL, xpForNext } from '../lib/writerPrompt'
+import { loadDeskDraft, saveDeskDraft, DESK_COLORS, DESK_GENRES } from '../lib/desk'
 import { sendToBook } from '../lib/writerBook'
 import { syncDeskLibrary } from '../lib/deskLibrary'
 import { buildExportText, downloadText, exportSources, privacyProblems } from '../lib/writerLibrary'
-import { fetchClassTopic, joinClass, leaveClass, loadMembership, sendReport, useClassSync, type ClassMembership } from '../lib/writerClass'
-import type { GenreId, Look, Mood, StampKind } from '../types/writer'
+import { joinClass, leaveClass, loadMembership, sendReport, useClassSync, type ClassMembership } from '../lib/writerClass'
+import type { Look, Mood, LibraryItem } from '../types/writer'
 
 type View = 'quest' | 'dex' | 'desk' | 'writer'
 const LV_NAMES = ['견습 작가', '신인 작가', '인기 작가', '베스트셀러 작가']
@@ -28,7 +25,6 @@ const SPLIT_MIN = 0.3
 const SPLIT_MAX = 0.7
 const SPLIT_DEFAULT = 0.6
 const SPLIT_GAP = 40
-const STAMP_CLASS: Record<StampKind, string> = { adopt: '', fix: 't-mod', discard: 't-bad' }
 
 export default function Writer() {
     const writer = useWriterStore((s) => s.writer)
@@ -128,10 +124,13 @@ function CreateWriter() {
 /* ───────── 방 ───────── */
 function Room() {
     const { writer, quests, activeQuestId } = useWriterStore()
+    const navigate = useNavigate()
     useClassSync()
     // 작가의 책상에서 저장한 글을 책장에 저절로 담는다 (바뀐 글만)
     useEffect(() => { void syncDeskLibrary() }, [])
-    const [view, setView] = useState<View>('quest')
+    const [view, setView] = useState<View>('dex')
+    const [open, setOpen] = useState(false)
+    const [reading, setReading] = useState<LibraryItem | null>(null)
     const [toast, setToast] = useState('')
     const w = writer!
     const showToast = (m: string) => { setToast(m); window.setTimeout(() => setToast(''), 2200) }
@@ -213,19 +212,20 @@ function Room() {
     const need = xpForNext(w.level)
     const doneGenres = useMemo(() => new Set(quests.filter((q) => q.status === 'done').map((q) => q.genre)), [quests])
     const say: Record<View, string> = {
-        quest: '오늘은 어떤 이야기를 써 볼까?',
-        dex: '장르마다 맛이 달라. 하나씩 모아 보자!',
+        quest: '글은 작가의 책상에서 써 보자!',
+        dex: '쓴 글이 장르별로 모여 있어!',
         desk: '완성한 글을 책으로 묶어 볼까?',
         writer: '이게 나의 설정서야. 마음에 들어?',
     }
     const objs: { id: View; label: string; aria: string }[] = [
-        { id: 'dex', label: '장르 도감', aria: '장르 도감 열기' },
-        { id: 'quest', label: '오늘의 퀘스트', aria: '오늘의 퀘스트 열기' },
+        { id: 'dex', label: '내 글 도감', aria: '내 글 도감 열기' },
+        { id: 'quest', label: '글 쓰러 가기', aria: '작가의 책상으로 글 쓰러 가기' },
         { id: 'desk', label: '내 책 만들기', aria: '내 책 만들기 열기' },
         { id: 'writer', label: '작가 설정서', aria: '작가 설정서 열기' },
     ]
-    const key = (id: View) => (e: React.KeyboardEvent) => { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); setView(id) } }
-    const oc = (id: View) => ({ role: 'button' as const, tabIndex: 0, onClick: () => setView(id), onKeyDown: key(id) })
+    const go = (id: View) => { if (id === 'quest') { navigate('/desk'); return } setView(id); setReading(null); setOpen(true) }
+    const key = (id: View) => (e: React.KeyboardEvent) => { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); go(id) } }
+    const oc = (id: View) => ({ role: 'button' as const, tabIndex: 0, onClick: () => go(id), onKeyDown: key(id) })
 
     return (
         <div className="wr" style={{ minHeight: '100vh' }}>
@@ -309,21 +309,24 @@ function Room() {
                     </section>
 
                     <div
+                        hidden
                         className="splitter" role="separator" aria-orientation="vertical" tabIndex={0}
                         aria-label="왼쪽 칸과 오른쪽 칸 너비 조절 (좌우 화살표 키, 더블클릭하면 처음 크기)"
                         aria-valuemin={Math.round(SPLIT_MIN * 100)} aria-valuemax={Math.round(SPLIT_MAX * 100)} aria-valuenow={Math.round(ratio * 100)}
                         onPointerDown={onSplitDown} onKeyDown={onSplitKey} onDoubleClick={() => saveRatio(SPLIT_DEFAULT)}
                     ><i /></div>
 
-                    <aside className={`panel${full ? ' full' : ''}`} aria-live="polite">
-                        <button type="button" className="fullbtn" onClick={() => setFull(!full)} aria-pressed={full} aria-label={full ? '전체화면 닫기' : '크게 보기 (전체화면)'}>
-                            {full ? '✕ 닫기 (Esc)' : '⛶ 크게 보기'}
-                        </button>
-                        {view === 'quest' && <QuestPanel toast={showToast} goDesk={() => setView('desk')} />}
-                        {view === 'dex' && <DexPanel doneGenres={doneGenres} level={w.level} />}
-                        {view === 'desk' && <DeskPanel toast={showToast} />}
-                        {view === 'writer' && <SheetPanel toast={showToast} mood={preview ?? 'idle'} onMood={setPreview} />}
-                    </aside>
+                    {open && (
+                        <aside className="panel full" aria-live="polite">
+                            <button type="button" className="fullbtn" onClick={() => { setOpen(false); setReading(null) }} aria-label="방으로 돌아가기">← 방으로</button>
+                            {reading ? <ReadView item={reading} onBack={() => setReading(null)} toast={showToast} />
+                                : <>
+                                    {view === 'dex' && <DexPanel onRead={setReading} />}
+                                    {view === 'desk' && <DeskPanel toast={showToast} onRead={setReading} />}
+                                    {view === 'writer' && <SheetPanel toast={showToast} mood={preview ?? 'idle'} onMood={setPreview} />}
+                                </>}
+                        </aside>
+                    )}
                 </div>
             </div>
             <div className={`toast${toast ? ' show' : ''}`} role="status">{toast}</div>
@@ -331,237 +334,98 @@ function Room() {
     )
 }
 
-/* ───────── 퀘스트 ───────── */
-function QuestPanel({ toast, goDesk }: { toast: (m: string) => void; goDesk: () => void }) {
-    const { writer, quests, activeQuestId, startQuest, setRawText, stamp, finishQuest, setActive, library } = useWriterStore()
-    const w = writer!
-    const active = quests.find((q) => q.id === activeQuestId && q.status !== 'done') ?? null
-    const [genre, setGenre] = useState<GenreId>('fairytale')
-    const [seed, setSeed] = useState('')
-    const [mode, setMode] = useState<'topic' | 'continue'>('topic')
-    const [warnOpen, setWarnOpen] = useState(false)
-    const [topicShift, setTopicShift] = useState(0)
-    // 선생님이 정한 글감 (교실에 들어간 학생만, 퀘스트 화면을 열 때 한 번만 묻는다)
-    const [teacherTopic, setTeacherTopic] = useState<string | null>(null)
-    useEffect(() => {
-        const m = loadMembership()
-        if (!m) return
-        let alive = true
-        fetchClassTopic(m).then((t) => { if (alive) setTeacherTopic(t) })
-        return () => { alive = false }
-    }, [])
-    const [checks, setChecks] = useState([false])
-    const [copied, setCopied] = useState(false)
-    const [paste, setPaste] = useState('')
-    const [reasons, setReasons] = useState<Record<number, string>>({})
-    const [fixes, setFixes] = useState<Record<number, string>>({})
-    const [fixOpen, setFixOpen] = useState<Record<number, boolean>>({})
+/* ───────── 내 글 도감 (책상 장르와 같은 6칸) ───────── */
+const GENRE_EMOJI: Record<string, string> = { 일기: '📓', 동화: '📖', 시: '🌙', 편지: '✉️', 소설: '📚', 수필: '🖋️' }
+const NO_GENRE = '장르 모름'
+const SHELF_COLORS = ['#C2432B', '#2F5D50', '#B8862B', '#4A5F8A', '#7A4E6B', '#5A6B3A']
 
-    if (!active) {
-        const g = getGenre(genre)
-        const ready = libraryReadiness(library.map((x) => x.text))
-        const canMake = seed.trim().length >= 5
-        const makeQuest = () => { startQuest(genre, buildPrompt(w.name, w.persona, genre, seed, { mode, samples: library.slice(-MAX_SAMPLES).map((x) => x.text) })); setSeed(''); setChecks([false]); setCopied(false); setPaste('') }
-        return (
-            <>
-                <p className="kicker">오늘의 퀘스트</p>
-                <h2>무엇을 쓸까요?</h2>
-                <div className="qguide"><b>이 화면에서 하는 일</b>
-                    <p>내 글을 닮은 AI 작가에게 글을 부탁하는 <u>주문서</u>를 만드는 곳이에요. 아래 3칸만 채우면 돼요. 만든 주문서는 다음 화면에서 복사해서 ChatGPT나 Gemini에 붙여 넣어요.</p></div>
-                <section className="qcard">
-                    <h3><span className="no">1</span>장르 고르기</h3>
-                    <p className="why">어떤 종류의 글을 받고 싶은지 골라요.</p>
-                    <div className="seg" role="tablist">
-                        {GENRES.filter((x) => x.unlockLevel <= w.level).map((x) => (
-                            <button key={x.id} role="tab" aria-selected={genre === x.id} className={genre === x.id ? 'on' : ''} onClick={() => setGenre(x.id)}>{x.emoji} {x.title}</button>
-                        ))}
-                    </div>
-                    {GENRES.some((x) => x.unlockLevel > w.level) && <p className="locked">🔒 {GENRES.filter((x) => x.unlockLevel > w.level).map((x) => `${x.title}는 레벨 ${x.unlockLevel}에서`).join(', ')} 열려요.</p>}
-                    <p style={{ margin: '6px 0' }}>{g.intro}</p>
-                    <div className="mission">{g.mission}</div>
-                </section>
-                <section className="qcard">
-                    <h3><span className="no">2</span>{mode === 'topic' ? '주제 쓰기' : '바탕 글 넣기'}</h3>
-                    <p className="why">{mode === 'topic' ? '말투는 내 글에서 배우니까, 여기에는 오늘 쓸 주제만 짧게 써요.' : '내 글 한 편을 넣으면 AI가 그 글을 이어 쓰거나 고쳐 써요.'}</p>
-                    <div className="seg" role="tablist" aria-label="씨앗 종류">
-                        <button role="tab" aria-selected={mode === 'topic'} className={mode === 'topic' ? 'on' : ''} onClick={() => { setMode('topic'); setSeed((x) => x.slice(0, MAX_TOPIC)) }}>✨ 새 글 쓰기</button>
-                        <button role="tab" aria-selected={mode === 'continue'} className={mode === 'continue' ? 'on' : ''} onClick={() => setMode('continue')}>📄 내 글 이어 쓰기</button>
-                    </div>
-                    <label className="dl"><dt>{mode === 'topic' ? `오늘의 주제 (${MAX_TOPIC}자까지, 진짜 이름·학교 없이)` : `바탕이 될 내 글 (${MAX_SEED}자까지, 진짜 이름·학교 없이)`}</dt>
-                        <textarea className="paste" value={seed} maxLength={mode === 'topic' ? MAX_TOPIC : MAX_SEED} onChange={(e) => setSeed(e.target.value)} placeholder={mode === 'topic' ? '예: 비 오는 날 우산이 하나뿐인 두 친구(별이, 구름이)' : '이어 쓰거나 고치고 싶은 내 글을 넣어요'} />
-                    </label>
-                    {mode === 'topic' && (
-                        <div className="mission" role="group" aria-label="오늘의 글감">
-                            {(() => {
-                                const shown = teacherTopic && topicShift === 0 ? teacherTopic : topicOfDay(genre, teacherTopic ? topicShift - 1 : topicShift)
-                                return (
-                                    <>
-                                        <b>{teacherTopic && topicShift === 0 ? '🏫 선생님이 정한 오늘의 글감' : '📅 오늘의 글감'}</b> — {shown}
-                                        <div>
-                                            <button type="button" className="linkbtn" onClick={() => setSeed(shown.slice(0, MAX_TOPIC))}>이 글감으로 쓸게요</button>{' '}
-                                            <button type="button" className="backbtn" style={{ marginTop: 0 }} onClick={() => setTopicShift((n) => n + 1)}>다른 글감 보기</button>
-                                        </div>
-                                    </>
-                                )
-                            })()}
-                        </div>
-                    )}
-                </section>
-                <section className="qcard">
-                    <h3><span className="no">3</span>내 글 준비 확인</h3>
-                    <p className="why">AI가 내 말투를 배우려면 내 글이 여러 편 필요해요. ‘작가의 책상’과 ‘이야기 교실’에서 쓴 글은 저절로 모이고, 주문서에도 함께 담겨요.</p>
-                    <div className="ready" role="status">
-                        <div className="rbar" aria-hidden="true"><i style={{ width: `${ready.percent}%` }} /></div>
-                        <p className="rnum"><b>{ready.current ? `${ready.current.emoji} ${ready.current.label}` : '🥚 아직 준비 중'}</b> · 내 글 {ready.pieces}편 · {ready.chars.toLocaleString()}자</p>
-                        <p className="rmsg">{ready.current ? ready.current.msg : `${LIB_TIERS[0].pieces}편(${LIB_TIERS[0].chars}자 이상)이 되면 시작할 수 있어요.`}{ready.next && ready.current ? ` ${ready.next.emoji} ${ready.next.pieces}편이 되면 ‘${ready.next.label}’이에요.` : ''}</p>
-                        {ready.short > 0 && <p className="rmsg">글자가 {MIN_PIECE_CHARS}자보다 짧은 글 {ready.short}편은 세지 않았어요. 조금만 더 써 볼까요?</p>}
-                    </div>
-                </section>
-                <div className="qgo">
-                    <button className="qbtn" disabled={!canMake} onClick={() => (ready.tier < 0 ? setWarnOpen(true) : makeQuest())}>AI 주문서 만들기</button>
-                    {!canMake && <span className="qreason">{mode === 'topic' ? '주제를 5자 이상 적으면 눌러져요' : '바탕 글을 5자 이상 넣으면 눌러져요'}</span>}
-                </div>
-                {warnOpen && (
-                    <div className="qmodal" role="dialog" aria-modal="true" aria-labelledby="qwarn-t" onClick={() => setWarnOpen(false)}>
-                        <div className="qbox" onClick={(e) => e.stopPropagation()}>
-                            <h3 id="qwarn-t">내 글이 아직 적어요</h3>
-                            <p>지금 내 글은 {ready.pieces}편 · {ready.chars.toLocaleString()}자예요. AI가 내 말투를 잘 배우려면 {LIB_TIERS[0].pieces}편({LIB_TIERS[0].chars}자) 이상이 좋아요.</p>
-                            <p>그래도 만들 수 있지만, 나를 덜 닮은 글이 나올 수 있어요. 계속할까요?</p>
-                            <div className="qbtns">
-                                <button type="button" className="qbtn" autoFocus onClick={() => setWarnOpen(false)}>글 더 모으러 갈게요</button>
-                                <button type="button" className="backbtn" style={{ marginTop: 0 }} onClick={() => { setWarnOpen(false); makeQuest() }}>그래도 만들래요</button>
-                            </div>
-                        </div>
-                    </div>
-                )}
-            </>
-        )
-    }
+type ListMode = 'shelf' | 'card' | 'list'
+const MODES: { id: ListMode; label: string }[] = [{ id: 'shelf', label: '책장' }, { id: 'card', label: '카드' }, { id: 'list', label: '목록' }]
 
-    const g = getGenre(active.genre)
-    const hits = checkPrivacy(active.prompt)
-    const allChecked = checks.every(Boolean)
-    const copy = async (text: string) => {
-        try { await navigator.clipboard.writeText(text); setCopied(true); toast('복사했어요! AI 창에 붙여넣어 보세요') } catch { toast('복사가 안 돼요. 글을 직접 드래그해서 복사해 주세요') }
-    }
-    const allStamped = active.stanzas.length > 0 && active.stanzas.every((s) => s.stamp)
-    const doStamp = (i: number, kind: StampKind) => {
-        const reason = (reasons[i] ?? '').trim()
-        if (reason.length < MIN_REASON) return toast('이유를 한 줄 적어 주세요')
-        const orig = active.stanzas[i].text
-        const fixed = fixes[i] ?? orig
-        if (kind === 'fix' && fixed.trim() === orig.trim()) { setFixOpen({ ...fixOpen, [i]: true }); return toast('고친 글을 아래 칸에 써 주세요') }
-        stamp(active.id, i, kind, reason, kind === 'fix' ? fixed : undefined)
-    }
-
+/* 글 목록: 책장(표지) / 카드 / 목록 중 고른 보기로 보여 준다. 고른 보기는 이 기기에 기억한다 */
+function WorkList({ items, onRead, onRemove }: { items: LibraryItem[]; onRead: (x: LibraryItem) => void; onRemove?: (x: LibraryItem) => void }) {
+    const [mode, setModeState] = useState<ListMode>(() => {
+        try { const v = localStorage.getItem('writer.listmode'); return v === 'card' || v === 'list' ? v : 'shelf' } catch { return 'shelf' }
+    })
+    const setMode = (m: ListMode) => { setModeState(m); try { localStorage.setItem('writer.listmode', m) } catch { /* 무시 */ } }
+    const tone = (x: LibraryItem) => SHELF_COLORS[Math.max(0, DESK_GENRES.indexOf(x.genre ?? '')) % SHELF_COLORS.length]
+    const meta = (x: LibraryItem) => `${x.genre ?? NO_GENRE} · ${x.text.length}자`
     return (
-        <>
-            <p className="kicker">{g.emoji} {g.title} 퀘스트</p>
-            <h2>글 한 편 완성하기</h2>
-            <p className="lead">{g.mission}</p>
-            <ol className="steps">
-                <li className="step done"><span className="no">1</span><h3>오늘의 주제</h3><p className="reasontxt">주제와 설정서로 AI 주문서를 만들었어요.</p></li>
-
-                <li className={`step${copied ? ' done' : ''}`}><span className="no">2</span>
-                    <h3>AI 주문서 복사하기</h3>
-                    <div className="promptbox" style={{ whiteSpace: 'pre-wrap' }}>{active.prompt}</div>
-                    <p className="note" style={{ marginTop: 8 }}><b>{SAFETY_GUIDE.title}</b> — {SAFETY_GUIDE.intro}</p>
-                    {SAFETY_GUIDE.checks.map((c, i) => (
-                        <label key={c} style={{ display: 'block', fontSize: 16 }}><input type="checkbox" checked={checks[i]} onChange={(e) => setChecks(checks.map((v, j) => (j === i ? e.target.checked : v)))} /> {c}</label>
+        <div className="wk">
+            <div className="wk-bar" role="group" aria-label="글 보는 방법">
+                {MODES.map((m) => (<button key={m.id} type="button" aria-pressed={mode === m.id} className={mode === m.id ? 'on' : ''} onClick={() => setMode(m.id)}>{m.label}</button>))}
+            </div>
+            {mode === 'shelf' && (
+                <ul className="wk-shelf">
+                    {items.map((x) => (
+                        <li key={x.id}>
+                            <button type="button" className="wk-book" style={{ ['--bk' as string]: tone(x) }} onClick={() => onRead(x)} aria-label={`${x.title} 읽기`}>
+                                <span className="bt">{x.title}</span><span className="bg">{x.genre ?? NO_GENRE}</span>
+                            </button>
+                            {onRemove && <button type="button" className="wk-x" onClick={() => onRemove(x)} aria-label={`${x.title} 책장에서 빼기`}>빼기</button>}
+                        </li>
                     ))}
-                    {hits.length > 0 && (
-                        <div className="mission" style={{ background: '#FFF3B0' }}>
-                            개인정보처럼 보이는 말이 있어요: {hits.map((h) => `${h.label}(${h.text})`).join(', ')}
-                            <div><button className="linkbtn" disabled={!allChecked} onClick={() => copy(maskHits(active.prompt, hits))}>가려서 복사하기</button>{' '}
-                                <button className="linkbtn" disabled={!allChecked} onClick={() => window.confirm('정말 이대로 복사할까요?') && copy(active.prompt)}>그래도 복사</button></div>
-                        </div>
-                    )}
-                    {hits.length === 0 && <button className="linkbtn" disabled={!allChecked} onClick={() => copy(active.prompt)}>{allChecked ? 'AI 주문서 복사하기' : '위 체크를 모두 해야 복사할 수 있어요'}</button>}
-                    <p className="note">{SAFETY_GUIDE.note}</p>
-                    {!active.stanzas.length && (
-                        <button type="button" className="backbtn" onClick={() => { setActive(null); setChecks([false]); setCopied(false); setPaste('') }}>← 1단계로 돌아가 주제 고치기</button>
-                    )}
-                </li>
-
-                <li className={`step${active.stanzas.length ? ' done' : ''}${copied ? '' : ' lock'}`}><span className="no">3</span>
-                    <h3>AI의 글 붙여넣기</h3>
-                    <p>Gemini나 ChatGPT에 AI 주문서를 넣고 나온 글을 여기에 붙여요.</p>
-                    {!active.stanzas.length ? (
-                        <>
-                            <textarea className="paste" value={paste} maxLength={MAX_RAW} onChange={(e) => setPaste(e.target.value)} disabled={!copied} aria-label="AI가 쓴 글" />
-                            <button className="linkbtn" disabled={paste.trim().length < 10} onClick={() => setRawText(active.id, paste)}>붙여넣기 완료</button>
-                        </>
-                    ) : <p className="reasontxt">{active.stanzas.length}개 문단으로 나눴어요. ({g.splitHint})</p>}
-                </li>
-
-                <li className={`step${allStamped ? ' done' : ''}${active.stanzas.length ? '' : ' lock'}`}><span className="no">4</span>
-                    <h3>편집장 도장 찍기</h3>
-                    <p>문단마다 내 판단을 도장으로 남겨요. 채택 +{STAMP_XP.adopt} · 고침 +{STAMP_XP.fix} · 폐기 +{STAMP_XP.discard} XP</p>
-                    {active.stanzas.map((s, i) => (
-                        <div className="stanza" key={i}>
-                            <q style={{ whiteSpace: 'pre-wrap' }}>{s.fixedText || s.text}</q>
-                            {s.stamp ? (
-                                <><span className={`mark ${STAMP_CLASS[s.stamp]}`}>{STAMP_LABEL[s.stamp]}</span><div className="reasontxt">이유: {s.reason}</div></>
-                            ) : (
-                                <>
-                                    <div className="reason"><input value={reasons[i] ?? ''} maxLength={60} placeholder="왜 그렇게 정했나요? (한 줄)" onChange={(e) => setReasons({ ...reasons, [i]: e.target.value })} aria-label="도장 이유" /></div>
-                                    {fixOpen[i] && <textarea className="paste" style={{ marginTop: 8, minHeight: 64 }} defaultValue={s.text} onChange={(e) => setFixes({ ...fixes, [i]: e.target.value })} aria-label="고친 글" />}
-                                    <div className="stamps">
-                                        <button className="stamp" onClick={() => doStamp(i, 'adopt')}>채택</button>
-                                        <button className="stamp" onClick={() => { if (!fixOpen[i]) setFixOpen({ ...fixOpen, [i]: true }); else doStamp(i, 'fix') }}>{fixOpen[i] ? '고침 도장' : '고쳐 쓰기'}</button>
-                                        <button className="stamp s-bad" onClick={() => doStamp(i, 'discard')}>폐기</button>
-                                    </div>
-                                </>
-                            )}
-                        </div>
-                    ))}
-                </li>
-            </ol>
-            {allStamped && (
-                <>
-                    <div className="clear">퀘스트 완료! 도장을 모두 찍었어요 🎉</div>
-                    <button className="linkbtn" onClick={() => { finishQuest(active.id); setActive(null); toast('도감에 기록했어요'); goDesk() }}>책상으로 가서 책 만들기</button>
-                </>
+                </ul>
             )}
-        </>
+            {mode === 'card' && (
+                <ul className="wk-cards">
+                    {items.map((x) => (
+                        <li key={x.id}>
+                            <button type="button" className="wk-card" onClick={() => onRead(x)}>
+                                <b>{x.title}</b><span className="pv">{x.text}</span><small>{meta(x)}</small>
+                            </button>
+                            {onRemove && <button type="button" className="wk-x" onClick={() => onRemove(x)} aria-label={`${x.title} 책장에서 빼기`}>빼기</button>}
+                        </li>
+                    ))}
+                </ul>
+            )}
+            {mode === 'list' && (
+                <ul className="pages">
+                    {items.map((x) => (
+                        <li key={x.id}>
+                            <span className="n">{x.source === 'desk' ? '책상' : '교실'}</span>
+                            <button type="button" className="rd" onClick={() => onRead(x)}>{x.title} <small style={{ color: 'var(--ink-2)' }}>· {meta(x)}</small></button>
+                            {onRemove ? <button type="button" className="wk-x" onClick={() => onRemove(x)} aria-label={`${x.title} 책장에서 빼기`}>빼기</button> : <span />}
+                        </li>
+                    ))}
+                </ul>
+            )}
+        </div>
     )
 }
 
-/* ───────── 도감 ───────── */
-function DexPanel({ doneGenres, level }: { doneGenres: Set<GenreId>; level: number }) {
-    const { quests, library } = useWriterStore()
-    const count = (id: GenreId) => quests.filter((q) => q.status === 'done' && q.genre === id).length
+function DexPanel({ onRead }: { onRead: (x: LibraryItem) => void }) {
+    const { library } = useWriterStore()
+    const [sel, setSel] = useState<string | null>(null)
     const mine = [...library].sort((a, b) => b.addedAt.localeCompare(a.addedAt))
+    const count = (g: string) => mine.filter((x) => (x.genre ?? NO_GENRE) === g).length
+    const cells = count(NO_GENRE) > 0 ? [...DESK_GENRES, NO_GENRE] : DESK_GENRES
+    const shown = sel ? mine.filter((x) => (x.genre ?? NO_GENRE) === sel) : mine
     return (
         <>
             <p className="kicker">책장</p>
-            <h2>장르 도감</h2>
-            <p className="lead">퀘스트를 끝낸 장르는 도감에 채워져요.</p>
-            <ul className="dex">
-                {GENRES.map((g) => {
-                    const locked = g.unlockLevel > level
+            <h2>내 글 도감</h2>
+            <p className="lead">작가의 책상에서 쓴 글이 장르별로 모여요. 칸을 누르면 그 장르 글만 보여요.</p>
+            <ul className="gdex">
+                {cells.map((g) => {
+                    const n = count(g)
                     return (
-                        <li key={g.id} className={locked ? 'lk' : doneGenres.has(g.id) ? 'ok' : ''}>
-                            <div className="cv">{g.emoji}</div><div className="nm">{g.title}</div>
-                            {locked && <div className="reasontxt">Lv.{g.unlockLevel}에 열려요</div>}
-                            {!locked && count(g.id) > 0 && <div className="reasontxt">완성 {count(g.id)}편</div>}
+                        <li key={g}>
+                            <button type="button" className={`${n ? 'ok' : ''}${sel === g ? ' on' : ''}`} aria-pressed={sel === g} onClick={() => setSel(sel === g ? null : g)}>
+                                <span className="cv">{GENRE_EMOJI[g] ?? '📄'}</span><span className="nm">{g}</span><span className="ct">{n ? `${n}편` : '아직 없어요'}</span>
+                            </button>
                         </li>
                     )
                 })}
             </ul>
-            {GENRES.map((g) => (<div key={g.id} className="note"><b>{g.title}</b> — {g.traits.join(' · ')}</div>))}
-            <h3 style={{ marginTop: 22 }}>내가 쓴 글 ({mine.length}편)</h3>
-            {!mine.length ? <div className="locked">책상이나 이야기 교실에서 글을 쓰면 여기에 저절로 모여요.</div> : (
-                <ul className="pages">
-                    {mine.map((x) => (<li key={x.id}><span className="n">{x.source === 'desk' ? '책상' : '교실'}</span><span>{x.title}</span><span className="t">{x.text.length}자</span></li>))}
-                </ul>
-            )}
+            <h3 style={{ marginTop: 22 }}>{sel ?? '내가 쓴 글'} ({shown.length}편)</h3>
+            {!shown.length ? <div className="locked">{sel ? `${sel} 글이 아직 없어요. 작가의 책상에서 ${sel}를 써 보세요.` : '책상이나 이야기 교실에서 글을 쓰면 여기에 저절로 모여요.'}</div> : <WorkList items={shown} onRead={onRead} />}
         </>
     )
 }
 
 /* ───────── 책상: 책으로 보내기 ───────── */
-function DeskPanel({ toast }: { toast: (m: string) => void }) {
+function DeskPanel({ toast, onRead }: { toast: (m: string) => void; onRead: (x: LibraryItem) => void }) {
     const { writer, quests } = useWriterStore()
     const user = useAuthStore((s) => s.user)
     const navigate = useNavigate()
@@ -607,13 +471,13 @@ function DeskPanel({ toast }: { toast: (m: string) => void }) {
                         : <p className="note">책으로 저장하려면 <Link to="/login" style={{ textDecoration: 'underline' }}>로그인</Link>이 필요해요.</p>}
                 </>
             )}
-            <LibrarySection toast={toast} />
+            <LibrarySection toast={toast} onRead={onRead} />
         </>
     )
 }
 
 // 내 글 책장: 책상·이야기 교실에서 저절로 담긴 글 + 내려받기
-function LibrarySection({ toast }: { toast: (m: string) => void }) {
+function LibrarySection({ toast, onRead }: { toast: (m: string) => void; onRead: (x: LibraryItem) => void }) {
     const { writer, quests, library, removeFromLibrary } = useWriterStore()
     const [problems, setProblems] = useState<{ title: string; found: string }[]>([])
     if (!writer) return null
@@ -634,15 +498,7 @@ function LibrarySection({ toast }: { toast: (m: string) => void }) {
             {!library.length ? (
                 <div className="locked">아직 책장이 비어 있어요. <Link to="/desk" style={{ textDecoration: 'underline' }}>작가의 책상</Link>이나 <Link to="/together" style={{ textDecoration: 'underline' }}>이야기 교실</Link>에서 글을 써 보세요.</div>
             ) : (
-                <ul className="pages">
-                    {library.map((x) => (
-                        <li key={x.id}>
-                            <span className="n">{x.source === 'desk' ? '책상' : '교실'}</span>
-                            <span>{x.title} <small style={{ color: 'var(--ink-2)' }}>· {x.text.length}자</small></span>
-                            <button className="t" onClick={() => removeFromLibrary(x.id)} aria-label={`${x.title} 책장에서 빼기`}>빼기</button>
-                        </li>
-                    ))}
-                </ul>
+                <WorkList items={library} onRead={onRead} onRemove={(x) => removeFromLibrary(x.id)} />
             )}
             {problems.length > 0 && (
                 <div className="locked" role="alert">
@@ -656,12 +512,41 @@ function LibrarySection({ toast }: { toast: (m: string) => void }) {
                     <ol className="howto">
                         <li><b>ChatGPT:</b> 프로젝트를 만들고 &ldquo;파일 추가&rdquo;로 이 파일을 올려요.</li>
                         <li><b>Gemini:</b> 노트북(NotebookLM)을 만들고 &ldquo;소스 추가&rdquo;로 이 파일을 올려요.</li>
-                        <li>그다음 오늘의 퀘스트에서 AI 주문서를 복사해 그 프로젝트·노트북 안에서 붙여넣어요.</li>
+                        <li>그다음 그 프로젝트·노트북 안에서 AI에게 첫 문장을 부탁해요. (작가의 책상 ② 단계에서 부탁 말을 복사할 수 있어요)</li>
                         <li>파일을 올릴 수 없다면 파일을 열어 글 몇 편을 주문서 아래에 붙여 넣어도 돼요.</li>
                     </ol>
                 </>
             )}
         </section>
+    )
+}
+
+
+/* ───────── 내 글 읽기 (원고지 느낌) ───────── */
+function ReadView({ item: first, onBack, toast }: { item: LibraryItem; onBack: () => void; toast: (m: string) => void }) {
+    const navigate = useNavigate()
+    const setLibraryGenre = useWriterStore((s) => s.setLibraryGenre)
+    const [genre, setGenre] = useState(first.genre ?? '')
+    const item = { ...first, genre: genre || first.genre }
+    const toDesk = () => {
+        const old = loadDeskDraft()
+        if (old && old.body.trim() && !window.confirm('책상에 쓰던 글이 있어요.\n그 글을 지우고 이 글을 열까요?')) return
+        saveDeskDraft({ id: null, title: item.title, genre: item.genre ?? '일기', memo: '{}', body: item.text, fav: '', color: DESK_COLORS[0], status: 'draft' })
+        toast('책상으로 가져갔어요')
+        navigate('/desk')
+    }
+    return (
+        <>
+            <button type="button" className="linkbtn" onClick={onBack}>← 목록으로</button>
+            <p className="kicker">{item.source === 'desk' ? '작가의 책상' : '이야기 교실'}</p>
+            <h2>{item.title}</h2>
+            <label className="gsel">장르 <select value={item.genre ?? ''} onChange={(e) => { setLibraryGenre(item.id, e.target.value); setGenre(e.target.value) }}>
+                {!item.genre && !genre && <option value="">장르 고르기</option>}
+                {DESK_GENRES.map((g) => <option key={g} value={g}>{g}</option>)}
+            </select></label>
+            <div className="paper-read">{item.text}</div>
+            <button type="button" className="linkbtn" onClick={toDesk}>책상에서 고치기</button>
+        </>
     )
 }
 

@@ -27,6 +27,7 @@ interface WriterState {
     // 책상·이야기 교실의 글을 책장에 넣는다. 'added' 새로 넣음 / 'updated' 같은 글을 새 내용으로 바꿈 / 'full' 책장이 가득 참
     addToLibrary: (item: Omit<LibraryItem, 'id' | 'addedAt'>) => 'added' | 'updated' | 'full'
     removeFromLibrary: (id: string) => void
+    setLibraryGenre: (id: string, genre: string) => void
     reset: () => void
 }
 
@@ -102,7 +103,7 @@ export const useWriterStore = create<WriterState>()(
                 const text = item.text.trim().slice(0, MAX_LIB_TEXT)
                 const old = library.find((x) => x.source === item.source && x.ref === item.ref)
                 if (old) {
-                    set({ library: library.map((x) => (x.id === old.id ? { ...x, title: item.title, text, addedAt: new Date().toISOString() } : x)) })
+                    set({ library: library.map((x) => (x.id === old.id ? { ...x, title: item.title, text, genre: item.genre ?? x.genre, addedAt: new Date().toISOString() } : x)) })
                     return 'updated'
                 }
                 if (library.length >= MAX_LIBRARY) return 'full'
@@ -121,6 +122,7 @@ export const useWriterStore = create<WriterState>()(
                 return 'added'
             },
             removeFromLibrary: (id) => set((s) => ({ library: s.library.filter((x) => x.id !== id) })),
+            setLibraryGenre: (id, genre) => set((s) => ({ library: s.library.map((x) => (x.id === id ? { ...x, genre } : x)) })),
 
             setActive: (id) => set({ activeQuestId: id }),
             reset: () => set({ writer: null, quests: [], activeQuestId: null, library: [], libXp: [], lastGain: null, lastEvent: null }),

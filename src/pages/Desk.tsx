@@ -54,7 +54,10 @@ export default function Desk() {
   // 저장하면 AI 작가 책장에도 자동으로 담긴다 (이 기기 안에만 저장, 서버 요청 없음)
   const [shown, setShown] = useState('')
   // 글쓰기 방식: 자유롭게 / 첫 문장 이어 쓰기
-  const [wantFirst, setWantFirst] = useState(() => !!firstOf(loadDeskDraft()?.memo ?? ''))
+  const [wantFirst, setWantFirst] = useState(() => { const d = loadDeskDraft(); return !d || !!firstOf(d.memo) || !d.body.trim() })
+  // 열쇠 코드는 저장할 때(또는 서재를 열 때)만 묻는다
+  const [gate, setGate] = useState(false)
+  const [pending, setPending] = useState<null | { status: 'draft' | 'done'; fb: string; then?: 'shelf' }>(null)
   const [err, setErr] = useState('')
   // 마지막으로 서버에 저장하거나 불러온 모습. 지금 글과 다르면 "저장 안 됨"
   const [savedSig, setSavedSig] = useState('')
@@ -84,10 +87,6 @@ export default function Desk() {
   const picks = useMemo(() => piece.fav.split('\n').filter(Boolean), [piece.fav])
   const sens = useMemo(() => sentences(mine), [mine])
 
-  if (!session) {
-    return <Gate onEnter={s => { saveDeskSession(s); setSession(s) }} />
-  }
-
   const keyBad = err.includes('열쇠')
   const relogin = (
     <p>
@@ -98,7 +97,8 @@ export default function Desk() {
     </p>
   )
 
-  const doSave = async (status: 'draft' | 'done', fallbackTitle = '') => {
+  const doSave = async (status: 'draft' | 'done', fallbackTitle = '', then?: 'shelf') => {
+    if (!session) { setPending({ status, fb: fallbackTitle, then }); setGate(true); return false }
     // 임시 저장은 제목이 없어도 되게 '제목 없음'으로 저장한다 (발행은 제목 필요)
     if (!piece.title.trim() && !fallbackTitle && status === 'done') { setErr('제목을 먼저 지어 주세요'); return false }
     if (!piece.title.trim() && !piece.body.trim()) { setErr('제목이나 본문을 조금 써 주세요'); return false }
@@ -111,7 +111,7 @@ export default function Desk() {
       setSavedAt('방금 저장했어요')
       const text = ownText(next.body, next.memo).trim()
       if (text.length >= 10) {
-        const added = addToLibrary({ source: 'desk', ref: r.id, title: next.title, text })
+        const added = addToLibrary({ source: 'desk', ref: r.id, title: next.title, text, genre: next.genre })
         setShown(added === 'full' ? 'AI 작가의 책장이 가득 차서 이 글은 안 담겼어요.' : 'AI 작가의 책장에도 담았어요.')
       }
       return true
@@ -120,6 +120,14 @@ export default function Desk() {
       return false
     } finally { setBusy(false) }
   }
+
+  // 열쇠 코드를 넣고 돌아오면 하려던 저장을 이어서 한다
+  useEffect(() => {
+    if (!session || !pending) return
+    const pd = pending; setPending(null)
+    void doSave(pd.status, pd.fb).then(ok => { if (ok && pd.then === 'shelf') setTab('shelf') })
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [session, pending])
 
   const togglePick = (s: string) => {
     const has = picks.includes(s)
@@ -171,6 +179,7 @@ export default function Desk() {
       if (!(await doSave('draft'))) return
     }
     try {
+      if (!session) return
       const g = await deskGet(session.key, id)
       setPiece({ id: g.id, title: g.title, genre: g.genre, memo: g.memo || JSON.stringify(EMPTY_MAT), body: g.body, fav: g.fav, color: g.color, status: g.status })
       setSavedSig(sigOf({ id: g.id, title: g.title, genre: g.genre, memo: g.memo || JSON.stringify(EMPTY_MAT), body: g.body, fav: g.fav, color: g.color, status: g.status }))
@@ -181,7 +190,7 @@ export default function Desk() {
   const openPicker = async () => {
     if (pickOpen) { setPickOpen(false); return }
     setPickOpen(true); setPickErr('')
-    try { setPickItems(await deskList(session.key)) }
+    try { if (!session) { setGate(true); return } setPickItems(await deskList(session.key)) }
     catch (e) { setPickErr(e instanceof Error ? e.message : '목록을 불러오지 못했어요') }
   }
 
@@ -195,6 +204,11 @@ export default function Desk() {
   ] as const
   const nowIdx = steps.findIndex(s => !s[1])
 
+  if (gate && !session) {
+    return <Gate onCancel={() => { setGate(false); setPending(null) }}
+      onEnter={s => { saveDeskSession(s); setSession(s); setGate(false) }} />
+  }
+
   return (
     <div className="dk">
       <div className="bar">
@@ -205,8 +219,10 @@ export default function Desk() {
               onClick={() => setTab(k)} onKeyDown={e => { if (e.key === 'Enter') setTab(k) }}>{l}</a>
           ))}
         </nav>
-        <span className="who">{session.nickname}
-          <button className="btn sub" type="button" onClick={() => { clearDeskSession(); setSession(null) }}>나가기</button>
+        <span className="who">
+          {session ? (<>{session.nickname}
+            <button className="btn sub" type="button" onClick={() => { clearDeskSession(); setSession(null) }}>나가기</button></>
+          ) : <button className="btn sub" type="button" onClick={() => setGate(true)}>열쇠 코드로 들어가기</button>}
         </span>
       </div>
       {tab === 'write' && (
@@ -238,6 +254,8 @@ export default function Desk() {
           {tab === 'write' && firstMode && (
             <DeskFirst
               first={first} own={mine} title={piece.title} busy={busy}
+              genre={piece.genre} topic={mat.topic} done={piece.status === 'done' && !unsaved} nickname={session?.nickname ?? ''}
+              onGenre={g => setPiece(p => ({ ...p, genre: g }))} onTopic={t => setMat('topic', t)}
               onFirst={f => { setShown(''); setPiece(p => ({ ...p, body: f, memo: JSON.stringify({ ...parseMat(p.memo), first: f }) })) }}
               onClear={() => { setErr(''); setPiece(p => ({ ...p, body: '', memo: JSON.stringify({ ...parseMat(p.memo), first: undefined }) })) }}
               onOwn={v => setPiece(p => ({ ...p, body: `${firstOf(p.memo)}\n${v}` }))}
@@ -303,7 +321,7 @@ export default function Desk() {
                 </div>
                 <input className="title" value={piece.title} maxLength={60} placeholder="제목을 지어 보세요"
                   aria-label="제목" onChange={e => setPiece(p => ({ ...p, title: e.target.value }))} />
-                <div className="by">글 · {session.nickname}</div>
+                <div className="by">글 · {session?.nickname ?? '나'}</div>
                 <textarea className="body" value={piece.body} maxLength={20000} aria-label="본문"
                   placeholder="여기에 이야기를 써 보세요…" onChange={e => setPiece(p => ({ ...p, body: e.target.value }))} />
                 <div className="spell">
@@ -395,11 +413,11 @@ export default function Desk() {
           {tab === 'shelf' && (
             <>
               <p className="newrow"><button className="btn newbig" type="button" onClick={newPiece}>+ 새 글 쓰기</button></p>
-              <DeskShelf session={session} onEdit={editPiece} />
+              {session ? <DeskShelf session={session} onEdit={editPiece} /> : <NeedKey onAsk={() => setGate(true)} />}
             </>
           )}
 
-          {tab === 'all' && <DeskCollect session={session} onEdit={editPiece} />}
+          {tab === 'all' && (session ? <DeskCollect session={session} onEdit={editPiece} /> : <NeedKey onAsk={() => setGate(true)} />)}
         </div>
       </div>
       <Footer />
@@ -408,7 +426,16 @@ export default function Desk() {
 }
 
 // ---- 입구: 새 작가 만들기 / 열쇠 코드로 들어가기 ----
-function Gate({ onEnter }: { onEnter: (s: DeskSession) => void }) {
+function NeedKey({ onAsk }: { onAsk: () => void }) {
+  return (
+    <div className="sheet" style={{ gridColumn: '1/-1', padding: '24px' }}>
+      <p>저장한 글을 보려면 열쇠 코드가 필요해요. 글을 쓰는 데는 필요 없어요.</p>
+      <button className="btn big" type="button" onClick={onAsk}>열쇠 코드로 들어가기</button>
+    </div>
+  )
+}
+
+function Gate({ onEnter, onCancel }: { onEnter: (s: DeskSession) => void; onCancel?: () => void }) {
   const [mode, setMode] = useState<'new' | 'have'>('new')
   const [nick, setNick] = useState('')
   const [key, setKey] = useState('')
@@ -483,6 +510,7 @@ function Gate({ onEnter }: { onEnter: (s: DeskSession) => void }) {
             <button className="btn sub" type="button" onClick={() => { setErr(''); setMode(mode === 'new' ? 'have' : 'new') }}>
               {mode === 'new' ? '이미 열쇠 코드가 있어요' : '처음이에요 (새로 만들기)'}
             </button>
+            {onCancel && <button className="btn sub" type="button" onClick={onCancel}>← 쓰던 글로 돌아가기 (글은 그대로 있어요)</button>}
           </>
         )}
       </div>

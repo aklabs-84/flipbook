@@ -379,3 +379,39 @@ to{transform:rotate(-12deg) scale(1);opacity:1}
   .wr .iv-xp i{height:12px}
 }
 @media (prefers-reduced-motion:reduce){.wr.iv-screen *{animation:none!important;transition:none!important}}
+
+/* 내 글 읽기 + 목록 글 이름 버튼 */
+.wr .rd{background:none;border:0;padding:0;font:inherit;color:inherit;text-align:left;cursor:pointer;text-decoration:underline;text-underline-offset:3px;flex:1}
+.wr .rd:hover,.wr .rd:focus-visible{color:var(--tomato)}
+.wr .paper-read{background:#FFFDF6;border:2px solid var(--ink);padding:20px 24px;margin:12px 0 18px;font-family:'Gowun Batang',serif;font-size:19px;line-height:38px;white-space:pre-wrap;word-break:keep-all;background-image:repeating-linear-gradient(transparent 0 37px,#E3B8AE 37px 38px);background-attachment:local;background-origin:content-box;background-clip:padding-box}
+
+/* 내 글 도감 6칸 + 글 목록(책장·카드·목록) */
+.wr .gdex{display:grid;grid-template-columns:repeat(3,1fr);gap:12px;list-style:none;margin:10px 0 0;padding:0}
+.wr .gdex button{width:100%;display:flex;flex-direction:column;align-items:center;gap:2px;padding:12px 6px;border:2.5px dashed var(--ink-2);background:transparent;transition:transform .2s}
+.wr .gdex button.ok{border-style:solid;border-color:var(--ink);background:var(--paper)}
+.wr .gdex button.on{outline:3px solid var(--tomato);outline-offset:2px}
+.wr .gdex button:hover{transform:translateY(-3px)}
+.wr .gdex .cv{font-size:32px;line-height:1.2}
+.wr .gdex .nm{font-size:17px;font-weight:700}
+.wr .gdex .ct{font-size:14px;color:var(--ink-2)}
+.wr .gdex .ok .ct{color:var(--grass);font-weight:700}
+.wr .wk-bar{display:inline-flex;border:2px solid var(--ink);margin:4px 0 12px}
+.wr .wk-bar button{padding:6px 16px;font-size:16px}
+.wr .wk-bar button+button{border-left:2px solid var(--ink)}
+.wr .wk-bar button.on{background:var(--ink);color:#FFF8E7}
+.wr .wk-shelf{display:grid;grid-template-columns:repeat(auto-fill,minmax(112px,1fr));gap:16px 12px;list-style:none;margin:0;padding:0}
+.wr .wk-book{width:100%;aspect-ratio:3/4;display:flex;flex-direction:column;justify-content:space-between;text-align:left;padding:14px 10px 10px 16px;background:var(--bk,#C2432B);color:#FFF8E7;border-left:8px solid rgba(0,0,0,.28);box-shadow:3px 3px 0 rgba(74,50,40,.35);transition:transform .2s}
+.wr .wk-book:hover{transform:translateY(-4px) rotate(-1.5deg)}
+.wr .wk-book .bt{font-family:'Gowun Batang','Gowun Dodum',serif;font-weight:700;font-size:17px;line-height:1.35;overflow:hidden;display:-webkit-box;-webkit-line-clamp:4;-webkit-box-orient:vertical;word-break:keep-all}
+.wr .wk-book .bg{font-size:14px;opacity:.9}
+.wr .wk-cards{display:grid;grid-template-columns:repeat(auto-fill,minmax(220px,1fr));gap:12px;list-style:none;margin:0;padding:0}
+.wr .wk-card{width:100%;text-align:left;display:flex;flex-direction:column;gap:4px;padding:12px 14px;border:2px solid var(--ink);background:var(--paper);transition:transform .2s}
+.wr .wk-card:hover{transform:translateY(-3px)}
+.wr .wk-card b{font-size:18px}
+.wr .wk-card .pv{font-size:16px;color:var(--ink-2);overflow:hidden;display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical}
+.wr .wk-card small{font-size:14px;color:var(--ink-2)}
+.wr .wk-x{background:none;border:0;cursor:pointer;font-size:15px;color:var(--ink-2);text-decoration:underline;padding:4px 6px}
+.wr .wk-x:hover{color:var(--tomato)}
+.wr .gsel{display:inline-flex;align-items:center;gap:8px;margin:0 0 10px;font-size:16px}
+.wr .gsel select{font-size:16px;padding:4px 8px;border:2px solid var(--ink);background:var(--paper)}
+@media (max-width:420px){.wr .gdex{gap:8px}.wr .wk-bar button{padding:6px 12px}}

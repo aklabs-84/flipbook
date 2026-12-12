@@ -242,6 +242,7 @@ function Finish({ answers, onList, back }: { answers: Answers; onList: () => voi
                 <li>ChatGPT나 Gemini에 붙여 넣어요</li>
                 <li>AI가 보여 주는 특징 카드를 확인해요</li>
             </ol>
+            <p className="iv-hint">AI가 쓰는 건 이야기의 <b>첫 문장</b>뿐이에요. 나머지는 내가 써요. 이 단계는 <b>나중에 해도 돼요</b> — 작가의 책상에서는 설정서 없이도 글을 쓸 수 있어요.</p>
             <CopyAnswers answers={answers} />
             <div className="iv-nav">
                 <button className="iv-back" onClick={back}>← 뒤로</button>

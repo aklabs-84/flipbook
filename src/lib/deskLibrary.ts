@@ -17,7 +17,7 @@ export async function syncDeskLibrary(): Promise<void> {
     for (const p of rows) {
       const g = await deskGet(session.key, p.id)
       const text = ownText(g.body, g.memo).trim()
-      if (text.length >= MIN_CHARS && useWriterStore.getState().addToLibrary({ source: 'desk', ref: g.id, title: g.title.trim() || '(제목 없음)', text }) === 'full') return
+      if (text.length >= MIN_CHARS && useWriterStore.getState().addToLibrary({ source: 'desk', ref: g.id, title: g.title.trim() || '(제목 없음)', text, genre: g.genre }) === 'full') return
       try { localStorage.setItem(SYNC_KEY, mark + p.updated_at) } catch { /* 무시 */ }
     }
   } catch { /* 연결이 안 되면 다음에 들어올 때 다시 */ }
