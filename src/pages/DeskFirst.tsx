@@ -1,5 +1,6 @@
 import { useEffect, useMemo, useRef, useState, type ReactNode } from 'react'
 import { DESK_GENRES } from '../lib/desk'
+import { fetchClassTopic, loadMembership } from '../lib/writerClass'
 
 const MAX_FIRST = 200
 const MAX_OWN = 5000
@@ -52,6 +53,15 @@ export default function DeskFirst({
 }) {
   const [step, setStep] = useState<1 | 2 | 3 | 4>(() => (first ? 3 : 1))
   const [pasted, setPasted] = useState('')
+  // 이야기 교실(AI 작가 반)에 들어가 있으면 선생님이 정한 오늘의 글감을 한 번만 가져온다
+  const [classTopic, setClassTopic] = useState<string | null>(null)
+  useEffect(() => {
+    const m = loadMembership()
+    if (!m) return
+    let alive = true
+    fetchClassTopic(m).then(t => { if (alive) setClassTopic(t) })
+    return () => { alive = false }
+  }, [])
   const [copied, setCopied] = useState('')
   const [folded, setFolded] = useState(() => getNum('desk.fold', 0) === 1)
   const [zoom, setZoom] = useState(() => Math.min(5, Math.max(0, getNum('desk.zoom', 2))))
@@ -118,6 +128,13 @@ export default function DeskFirst({
                   <button key={g} type="button" aria-pressed={genre === g} onClick={() => onGenre(g)}>{g}</button>
                 ))}
               </div>
+              {classTopic && (
+                <div className="e2teach">
+                  <b>선생님이 정한 오늘의 글감</b>
+                  <p>{classTopic}</p>
+                  <button type="button" onClick={() => onTopic(classTopic.slice(0, 60))} disabled={topic === classTopic.slice(0, 60)}>{topic === classTopic.slice(0, 60) ? '이 글감으로 쓰는 중' : '이 글감으로 쓰기'}</button>
+                </div>
+              )}
               <label className="e2lab" htmlFor="e2topic">글감 (안 써도 돼요)</label>
               <input id="e2topic" className="e2in1" value={topic} maxLength={60} placeholder="예: 점심시간 피구" onChange={e => onTopic(e.target.value)} />
               <div className="e2nav"><span /><button className="btn big" type="button" onClick={() => setStep(2)}>다음 →</button></div>

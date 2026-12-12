@@ -228,7 +228,8 @@ to{transform:rotate(-12deg) scale(1);opacity:1}
 /* 방 화면: 경계선 끌기 + 오른쪽 칸 전체화면 */
 .wr .splitter{display:none}
 @media (min-width:981px){
-  .wr .grid.split{grid-template-columns:calc((100% - 40px) * var(--r,.6)) 40px minmax(0,1fr);gap:0}
+  /* 오른쪽 칸은 이제 전체화면 패널이라 방 화면은 한 칸으로 가운데에 둔다 */
+  .wr .grid.split{grid-template-columns:minmax(0,1fr);gap:0;max-width:1000px;margin:0 auto}
   .wr .splitter{display:flex;justify-content:center;align-self:stretch;cursor:col-resize;touch-action:none;outline:none;user-select:none}
   .wr .splitter i{width:6px;border-radius:3px;background:var(--line);transition:background .15s,width .15s;align-self:stretch;min-height:120px;position:sticky;top:16px;height:calc(100vh - 32px);max-height:480px}
   .wr .splitter:hover i,.wr .splitter:focus-visible i,.wr .grid.dragging .splitter i{background:var(--tomato);width:8px}

@@ -258,7 +258,7 @@ function Room() {
                                         </g>
                                     ))}
                                     <g stroke="#B07A48" strokeWidth="8"><line x1="46" y1="196" x2="222" y2="196" /><line x1="46" y1="276" x2="222" y2="276" /><line x1="46" y1="356" x2="222" y2="356" /></g>
-                                    <g className="tag"><rect x="54" y="380" width="160" height="42" /><text x="134" y="410">장르 도감</text></g>
+                                    <g className="tag"><rect x="54" y="380" width="160" height="42" /><text x="134" y="410">내 글 도감</text></g>
                                     </g>
                                     <rect className="hit" x="30" y="100" width="208" height="326" rx="4" />
                                 </g>
@@ -268,7 +268,7 @@ function Room() {
                                     <rect x="562" y="62" width="206" height="170" fill="#A9743F" /><rect x="572" y="72" width="186" height="150" fill="#E0B27A" />
                                     <g transform="rotate(-4 610 120)"><rect x="586" y="88" width="72" height="64" fill="#fff" /><g stroke="#BDA98A" strokeWidth="3"><line x1="594" y1="104" x2="650" y2="104" /><line x1="594" y1="116" x2="642" y2="116" /><line x1="594" y1="128" x2="650" y2="128" /></g></g>
                                     <g transform="rotate(5 700 130)"><rect x="672" y="84" width="74" height="70" fill="var(--mustard)" /><text x="709" y="124" fontSize="20" fontWeight="700" textAnchor="middle" fill="var(--ink)" fontFamily="Gowun Dodum">퀘스트</text></g>
-                                    <g className="tag"><rect x="573" y="238" width="184" height="42" /><text x="665" y="268">오늘의 퀘스트</text></g>
+                                    <g className="tag"><rect x="573" y="238" width="184" height="42" /><text x="665" y="268">글 쓰러 가기</text></g>
                                     </g>
                                     <rect className="hit" x="558" y="58" width="214" height="226" />
                                 </g>

@@ -398,3 +398,10 @@
   .dk .e2in{width:100%}
   .dk .e2sheet{padding:14px}
 }
+
+.dk .e2teach{margin:0 0 14px;padding:10px 14px;border:1.5px dashed var(--red);background:color-mix(in srgb,var(--red) 7%,var(--paper))}
+.dk .e2teach b{font-size:15px;color:var(--red)}
+.dk .e2teach p{margin:2px 0 8px;font:700 18px/1.5 'Gowun Batang',serif;word-break:keep-all}
+.dk .e2teach button{min-height:40px;padding:0 16px;border:1.5px solid var(--ink);background:var(--paper);font:700 16px 'Pretendard Variable',sans-serif;cursor:pointer}
+.dk .e2teach button:hover:not(:disabled){background:var(--ink);color:var(--paper)}
+.dk .e2teach button:disabled{opacity:.6;cursor:default}
