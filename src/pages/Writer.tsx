@@ -2,23 +2,21 @@ import { useEffect, useMemo, useRef, useState } from 'react'
 import { Link, useNavigate } from 'react-router-dom'
 import '../styles/writer.css'
 import { useWriterStore } from '../store/writerStore'
-import { useAuthStore } from '../store/authStore'
 import Character, { CHAR_VIEWBOX } from '../components/writer/Character'
 import LookEditor from '../components/writer/LookEditor'
 import Interview from '../components/writer/Interview'
 import { QUESTIONS, clearAnswers, isDone, loadAnswers } from '../data/interview'
 import { DEFAULT_LOOK, SAMPLES, normalizeLook } from '../data/charParts'
 import { EVENT_MOOD, getTemper, moodLine } from '../lib/writerLook'
-import { GENRES, getGenre } from '../data/genres'
-import { STAMP_LABEL, xpForNext } from '../lib/writerPrompt'
+import { GENRES } from '../data/genres'
+import { xpForNext } from '../lib/writerPrompt'
 import { loadDeskDraft, saveDeskDraft, DESK_COLORS, DESK_GENRES } from '../lib/desk'
-import { sendToBook } from '../lib/writerBook'
 import { syncDeskLibrary } from '../lib/deskLibrary'
 import { buildExportText, downloadText, exportSources, privacyProblems } from '../lib/writerLibrary'
 import { joinClass, leaveClass, loadMembership, sendReport, useClassSync, type ClassMembership } from '../lib/writerClass'
 import type { Look, Mood, LibraryItem } from '../types/writer'
 
-type View = 'quest' | 'dex' | 'desk' | 'writer'
+type View = 'quest' | 'dex' | 'writer'
 const LV_NAMES = ['견습 작가', '신인 작가', '인기 작가', '베스트셀러 작가']
 const SPLIT_KEY = 'ai-writer-split'
 const SPLIT_MIN = 0.3
@@ -207,20 +205,18 @@ function Room() {
     }, [full])
 
     const shown: Mood | null = (view === 'writer' ? preview : null) ?? flash
-    const baseMood: Mood = active?.status === 'stamping' ? 'think' : view === 'desk' ? 'happy' : (normalizeLook(w.look).rest ?? 'idle')
+    const baseMood: Mood = active?.status === 'stamping' ? 'think' : (normalizeLook(w.look).rest ?? 'idle')
     const mood: Mood = shown ?? baseMood
     const need = xpForNext(w.level)
     const doneGenres = useMemo(() => new Set(quests.filter((q) => q.status === 'done').map((q) => q.genre)), [quests])
     const say: Record<View, string> = {
         quest: '글은 작가의 책상에서 써 보자!',
         dex: '쓴 글이 장르별로 모여 있어!',
-        desk: '완성한 글을 책으로 묶어 볼까?',
         writer: '이게 나의 설정서야. 마음에 들어?',
     }
     const objs: { id: View; label: string; aria: string }[] = [
         { id: 'dex', label: '내 글 도감', aria: '내 글 도감 열기' },
-        { id: 'quest', label: '글 쓰러 가기', aria: '작가의 책상으로 글 쓰러 가기' },
-        { id: 'desk', label: '내 책 만들기', aria: '내 책 만들기 열기' },
+        { id: 'quest', label: '작가의 책상 가기', aria: '작가의 책상으로 글 쓰러 가기' },
         { id: 'writer', label: '작가 설정서', aria: '작가 설정서 열기' },
     ]
     const go = (id: View) => { if (id === 'quest') { navigate('/desk'); return } setView(id); setReading(null); setOpen(true) }
@@ -268,22 +264,13 @@ function Room() {
                                     <rect x="562" y="62" width="206" height="170" fill="#A9743F" /><rect x="572" y="72" width="186" height="150" fill="#E0B27A" />
                                     <g transform="rotate(-4 610 120)"><rect x="586" y="88" width="72" height="64" fill="#fff" /><g stroke="#BDA98A" strokeWidth="3"><line x1="594" y1="104" x2="650" y2="104" /><line x1="594" y1="116" x2="642" y2="116" /><line x1="594" y1="128" x2="650" y2="128" /></g></g>
                                     <g transform="rotate(5 700 130)"><rect x="672" y="84" width="74" height="70" fill="var(--mustard)" /><text x="709" y="124" fontSize="20" fontWeight="700" textAnchor="middle" fill="var(--ink)" fontFamily="Gowun Dodum">퀘스트</text></g>
-                                    <g className="tag"><rect x="573" y="238" width="184" height="42" /><text x="665" y="268">글 쓰러 가기</text></g>
+                                    <g className="tag"><rect x="573" y="238" width="184" height="42" /><text x="665" y="268">작가의 책상 가기</text></g>
                                     </g>
                                     <rect className="hit" x="558" y="58" width="214" height="226" />
                                 </g>
 
-                                <g className={`obj${view === 'desk' ? ' on' : ''}`} aria-label={objs[2].aria} {...oc('desk')}>
-                                    <g className="lift">
-                                    <rect x="548" y="338" width="228" height="20" fill="#B07A48" /><rect x="560" y="358" width="14" height="60" fill="#8E5F34" /><rect x="750" y="358" width="14" height="60" fill="#8E5F34" />
-                                    <polygon points="590,336 662,322 662,338 590,342" fill="#fff" /><polygon points="662,322 734,336 734,342 662,338" fill="#FFF8E7" />
-                                    <g className="tag"><rect x="575" y="420" width="170" height="42" /><text x="660" y="450">내 책 만들기</text></g>
-                                    </g>
-                                    <rect className="hit" x="544" y="292" width="236" height="174" />
-                                </g>
-
                                 <g transform="translate(320 214)">
-                                    <g className={`obj${view === 'writer' ? ' on' : ''}`} aria-label={objs[3].aria} {...oc('writer')}>
+                                    <g className={`obj${view === 'writer' ? ' on' : ''}`} aria-label={objs[2].aria} {...oc('writer')}>
                                         <g className="lift">
                                         <g transform="translate(-20 0)"><Character look={w.look} mood={mood} temper={temper} /></g>
                                         <g className="tag"><rect x="0" y="236" width="160" height="42" /><text x="80" y="266">작가 설정서</text></g>
@@ -321,8 +308,7 @@ function Room() {
                             <button type="button" className="fullbtn" onClick={() => { setOpen(false); setReading(null) }} aria-label="방으로 돌아가기">← 방으로</button>
                             {reading ? <ReadView item={reading} onBack={() => setReading(null)} toast={showToast} />
                                 : <>
-                                    {view === 'dex' && <DexPanel onRead={setReading} />}
-                                    {view === 'desk' && <DeskPanel toast={showToast} onRead={setReading} />}
+                                    {view === 'dex' && <DexPanel onRead={setReading} toast={showToast} />}
                                     {view === 'writer' && <SheetPanel toast={showToast} mood={preview ?? 'idle'} onMood={setPreview} />}
                                 </>}
                         </aside>
@@ -394,8 +380,8 @@ function WorkList({ items, onRead, onRemove }: { items: LibraryItem[]; onRead: (
     )
 }
 
-function DexPanel({ onRead }: { onRead: (x: LibraryItem) => void }) {
-    const { library } = useWriterStore()
+function DexPanel({ onRead, toast }: { onRead: (x: LibraryItem) => void; toast: (m: string) => void }) {
+    const { library, removeFromLibrary } = useWriterStore()
     const [sel, setSel] = useState<string | null>(null)
     const mine = [...library].sort((a, b) => b.addedAt.localeCompare(a.addedAt))
     const count = (g: string) => mine.filter((x) => (x.genre ?? NO_GENRE) === g).length
@@ -419,69 +405,20 @@ function DexPanel({ onRead }: { onRead: (x: LibraryItem) => void }) {
                 })}
             </ul>
             <h3 style={{ marginTop: 22 }}>{sel ?? '내가 쓴 글'} ({shown.length}편)</h3>
-            {!shown.length ? <div className="locked">{sel ? `${sel} 글이 아직 없어요. 작가의 책상에서 ${sel}를 써 보세요.` : '책상이나 이야기 교실에서 글을 쓰면 여기에 저절로 모여요.'}</div> : <WorkList items={shown} onRead={onRead} />}
+            {!shown.length ? <div className="locked">{sel ? `${sel} 글이 아직 없어요. 작가의 책상에서 ${sel}를 써 보세요.` : '책상이나 이야기 교실에서 글을 쓰면 여기에 저절로 모여요.'}</div> : <WorkList items={shown} onRead={onRead} onRemove={(x) => removeFromLibrary(x.id)} />}
+            <ExportSection toast={toast} />
         </>
     )
 }
 
-/* ───────── 책상: 책으로 보내기 ───────── */
-function DeskPanel({ toast, onRead }: { toast: (m: string) => void; onRead: (x: LibraryItem) => void }) {
-    const { writer, quests } = useWriterStore()
-    const user = useAuthStore((s) => s.user)
-    const navigate = useNavigate()
-    const done = quests.filter((q) => q.status === 'done')
-    const [pick, setPick] = useState<string>(done[done.length - 1]?.id ?? '')
-    const [title, setTitle] = useState('')
-    const [busy, setBusy] = useState(false)
-    const q = done.find((x) => x.id === pick)
-
-    const send = async () => {
-        if (!user || !writer || !q) return
-        setBusy(true)
-        const id = await sendToBook(user.id, writer, q, title.trim() || `${writer.name}의 ${getGenre(q.genre).title}`)
-        setBusy(false)
-        if (id) { toast('책이 만들어졌어요!'); navigate(`/edit/${id}`) } else toast('책 만들기에 실패했어요. 다시 시도해 주세요')
-    }
-
-    // 완성한 퀘스트 글을 작가의 책상 초안으로 넘기고 책상으로 이동 (거기서 다듬고 발행)
-    const toDesk = () => {
-        if (!q) return
-        const old = loadDeskDraft()
-        if (old && old.body.trim() && !window.confirm('책상에 쓰던 글이 있어요.\n그 글을 지우고 이 글로 바꿀까요?')) return
-        const body = q.stanzas.filter((s) => s.stamp !== 'discard').map((s) => s.fixedText || s.text).join('\n\n')
-        const deskGenre = q.genre === 'fairytale' ? '동화' : q.genre === 'poem' ? '시' : '일기'
-        saveDeskDraft({ id: null, title: title.trim() || `${writer?.name ?? ''}의 ${getGenre(q.genre).title}`, genre: deskGenre, memo: '{}', body, fav: '', color: DESK_COLORS[0], status: 'draft' })
-        navigate('/desk')
-    }
-
-    return (
-        <>
-            <p className="kicker">책상</p>
-            <h2>내 책 만들기</h2>
-            <p className="lead">도장을 모두 찍은 글만 책이 될 수 있어요. 폐기한 문단은 빠지고, 마지막 쪽에 제작 노트가 붙어요.</p>
-            {!done.length ? <div className="locked">아직 완성한 퀘스트가 없어요. 오늘의 퀘스트를 먼저 끝내 보세요.</div> : (
-                <>
-                    <div className="seg">
-                        {done.map((d) => <button key={d.id} className={pick === d.id ? 'on' : ''} onClick={() => setPick(d.id)}>{getGenre(d.genre).emoji} {getGenre(d.genre).title}</button>)}
-                    </div>
-                    {q && <ul className="pages">{q.stanzas.filter((s) => s.stamp !== 'discard').map((s, i) => (<li key={i}><span className="n">{i + 1}</span><span style={{ whiteSpace: 'pre-wrap' }}>{s.fixedText || s.text}</span><span className="t">{STAMP_LABEL[s.stamp!]}</span></li>))}</ul>}
-                    <label className="dl"><dt>책 제목</dt><input className="wr-input" value={title} maxLength={30} onChange={(e) => setTitle(e.target.value)} placeholder="비워 두면 자동으로 지어요" /></label>
-                    <button className="linkbtn" disabled={!q} onClick={toDesk}>작가의 책상에서 다듬기</button>
-                    {user ? <button className="linkbtn" disabled={busy || !q} onClick={send}>{busy ? '만드는 중…' : '바로 플립북으로 보내기'}</button>
-                        : <p className="note">책으로 저장하려면 <Link to="/login" style={{ textDecoration: 'underline' }}>로그인</Link>이 필요해요.</p>}
-                </>
-            )}
-            <LibrarySection toast={toast} onRead={onRead} />
-        </>
-    )
-}
 
 // 내 글 책장: 책상·이야기 교실에서 저절로 담긴 글 + 내려받기
-function LibrarySection({ toast, onRead }: { toast: (m: string) => void; onRead: (x: LibraryItem) => void }) {
-    const { writer, quests, library, removeFromLibrary } = useWriterStore()
+function ExportSection({ toast }: { toast: (m: string) => void }) {
+    const { writer, quests, library } = useWriterStore()
     const [problems, setProblems] = useState<{ title: string; found: string }[]>([])
     if (!writer) return null
     const sources = exportSources(library, quests)
+    if (!sources.length) return null
 
     const download = () => {
         const bad = privacyProblems(sources, '')
@@ -492,31 +429,22 @@ function LibrarySection({ toast, onRead }: { toast: (m: string) => void; onRead:
     }
 
     return (
-        <section className="lib" aria-label="내 글 책장">
-            <h3>내 글 책장</h3>
-            <p className="lead">작가의 책상이나 이야기 교실에서 쓴 글이 저절로 여기 모여요. 글이 쌓일수록 AI가 내 말투를 더 잘 따라 해요.</p>
-            {!library.length ? (
-                <div className="locked">아직 책장이 비어 있어요. <Link to="/desk" style={{ textDecoration: 'underline' }}>작가의 책상</Link>이나 <Link to="/together" style={{ textDecoration: 'underline' }}>이야기 교실</Link>에서 글을 써 보세요.</div>
-            ) : (
-                <WorkList items={library} onRead={onRead} onRemove={(x) => removeFromLibrary(x.id)} />
-            )}
+        <section className="lib" aria-label="내 글 모음 내려받기">
+            <h3>AI에게 내 말투 알려 주기</h3>
+            <p className="lead">글이 쌓일수록 AI가 내 말투를 더 잘 따라 해요. 글 모음을 파일로 내려받아 AI에 올려 보세요.</p>
             {problems.length > 0 && (
                 <div className="locked" role="alert">
-                    {problems.map((p) => <p key={p.title} style={{ margin: '0 0 4px' }}>「{p.title}」에 개인정보({p.found})로 보이는 부분이 있어요. 글을 고쳐서 다시 저장하거나, 책장에서 빼 주세요.</p>)}
+                    {problems.map((p) => <p key={p.title} style={{ margin: '0 0 4px' }}>「{p.title}」에 개인정보({p.found})로 보이는 부분이 있어요. 글을 고쳐서 다시 저장하거나, 위 목록에서 빼 주세요.</p>)}
                 </div>
             )}
-            {sources.length > 0 && (
-                <>
-                    <p className="note">특징 카드와 함께 글 {sources.length}편을 파일 하나로 내려받아요. 내려받기 전에 이름·학교·전화번호가 없는지 자동으로 살펴봐요.</p>
-                    <button className="linkbtn" onClick={download}>내 글 모음 내려받기</button>
-                    <ol className="howto">
-                        <li><b>ChatGPT:</b> 프로젝트를 만들고 &ldquo;파일 추가&rdquo;로 이 파일을 올려요.</li>
-                        <li><b>Gemini:</b> 노트북(NotebookLM)을 만들고 &ldquo;소스 추가&rdquo;로 이 파일을 올려요.</li>
-                        <li>그다음 그 프로젝트·노트북 안에서 AI에게 첫 문장을 부탁해요. (작가의 책상 ② 단계에서 부탁 말을 복사할 수 있어요)</li>
-                        <li>파일을 올릴 수 없다면 파일을 열어 글 몇 편을 주문서 아래에 붙여 넣어도 돼요.</li>
-                    </ol>
-                </>
-            )}
+            <p className="note">특징 카드와 함께 글 {sources.length}편을 파일 하나로 내려받아요. 내려받기 전에 이름·학교·전화번호가 없는지 자동으로 살펴봐요.</p>
+            <button className="linkbtn" onClick={download}>내 글 모음 내려받기</button>
+            <ol className="howto">
+                <li><b>ChatGPT:</b> 프로젝트를 만들고 &ldquo;파일 추가&rdquo;로 이 파일을 올려요.</li>
+                <li><b>Gemini:</b> 노트북(NotebookLM)을 만들고 &ldquo;소스 추가&rdquo;로 이 파일을 올려요.</li>
+                <li>그다음 그 프로젝트·노트북 안에서 AI에게 첫 문장을 부탁해요. (작가의 책상 ② 단계에서 부탁 말을 복사할 수 있어요)</li>
+                <li>파일을 올릴 수 없다면 파일을 열어 글 몇 편을 주문서 아래에 붙여 넣어도 돼요.</li>
+            </ol>
         </section>
     )
 }
