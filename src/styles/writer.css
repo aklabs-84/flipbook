@@ -235,6 +235,8 @@ to{transform:rotate(-12deg) scale(1);opacity:1}
   .wr .splitter:hover i,.wr .splitter:focus-visible i,.wr .grid.dragging .splitter i{background:var(--tomato);width:8px}
   .wr .grid.dragging{user-select:none;cursor:col-resize}
 }
+/* 경계선 끌기는 쓰지 않는다: hidden이 위의 display:flex에 밀려 빈 줄을 만들던 문제 */
+.wr .splitter[hidden]{display:none!important}
 .wr .panel{position:relative}
 .wr .fullbtn{position:absolute;top:0;right:0;border:2px solid var(--ink);background:#fff;padding:2px 12px;font-size:15px;line-height:1.5;transition:background .15s}
 .wr .fullbtn:hover,.wr .fullbtn:focus-visible{background:var(--mustard)}
