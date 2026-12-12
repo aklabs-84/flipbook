@@ -83,6 +83,18 @@ export function clearDeskSession() {
   try { localStorage.removeItem(KEY) } catch { /* 무시 */ }
 }
 
+// ---- 열쇠 코드 복사·파일 저장·가리기 (입구 화면과 설정 화면이 함께 쓴다) ----
+export async function copyDeskKey(key: string): Promise<boolean> {
+  try { await navigator.clipboard.writeText(key); return true } catch { return false }
+}
+export function downloadDeskKey(s: DeskSession) {
+  const blob = new Blob([`작가의 책상 열쇠 코드: ${s.key}\n별명: ${s.nickname}\n(잃어버리면 글을 다시 열 수 없어요)\n`], { type: 'text/plain' })
+  const a = document.createElement('a')
+  a.href = URL.createObjectURL(blob); a.download = '작가의책상-열쇠코드.txt'; a.click()
+  URL.revokeObjectURL(a.href)
+}
+export const maskDeskKey = (key: string) => key.replace(/[A-Za-z0-9]/g, '●')
+
 // 쓰다 만 글 임시 보관 (서버에 저장하기 전, 화면이 튕겨도 살리기)
 const DRAFT = 'desk.draft'
 export function loadDeskDraft(): DeskPieceInput | null {

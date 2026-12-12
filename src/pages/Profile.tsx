@@ -4,6 +4,8 @@ import '../styles/together.css'
 import Footer from '../components/together/Footer'
 import { useAuthStore } from '../store/authStore'
 import { amTeacher, registerTeacher } from '../lib/relay'
+import { copyDeskKey, downloadDeskKey, loadDeskSession, maskDeskKey, type DeskSession } from '../lib/desk'
+import { whenSynced } from '../lib/writerSync'
 
 export default function Profile() {
   const { user, signOut, isInitialized } = useAuthStore()
@@ -12,6 +14,19 @@ export default function Profile() {
   const [busy, setBusy] = useState(false)
   const [err, setErr] = useState('')
   const [ok, setOk] = useState('')
+  // 작가의 책상 열쇠 코드 (계정 서랍에서 따라온 것까지 기다렸다가 읽는다)
+  const [deskKey, setDeskKey] = useState<DeskSession | null>(null)
+  const [keyLoading, setKeyLoading] = useState(true)
+  const [showKey, setShowKey] = useState(false)
+  const [keyCopied, setKeyCopied] = useState(false)
+
+  useEffect(() => {
+    if (!user) return
+    let off = false
+    setKeyLoading(true)
+    void whenSynced(user.id).then(() => { if (!off) { setDeskKey(loadDeskSession()); setKeyLoading(false) } })
+    return () => { off = true }
+  }, [user])
 
   useEffect(() => {
     if (!user) return
@@ -47,6 +62,28 @@ export default function Profile() {
               <b>로그인한 계정</b>
               <p style={{ margin: '8px 0 0' }}>{user.user_metadata?.full_name || user.user_metadata?.name || user.email?.split('@')[0]}</p>
               <p className="sub" style={{ margin: '2px 0 0' }}>{user.email} · {how} 로그인</p>
+            </div>
+
+            <div className="card" style={{ marginBottom: 14 }}>
+              <b>내 열쇠 코드 (작가의 책상)</b>
+              {keyLoading ? (
+                <p className="sub" style={{ margin: '8px 0 0' }}>불러오는 중…</p>
+              ) : deskKey ? (
+                <>
+                  <p style={{ margin: '8px 0 0' }}>별명 · {deskKey.nickname}</p>
+                  <p style={{ margin: '6px 0 0', font: '700 22px/1.4 monospace', letterSpacing: '.1em' }} aria-label="열쇠 코드">
+                    {showKey ? deskKey.key : maskDeskKey(deskKey.key)}
+                  </p>
+                  <p className="sub" style={{ margin: '4px 0 0' }}>이 계정으로 로그인하면 열쇠 코드 없이도 내 글이 열려요. 코드는 로그인 없이 다른 기기에서 열 때 필요해요.</p>
+                  <div className="row" style={{ marginTop: 12 }}>
+                    <button className="btn ghost" type="button" onClick={() => setShowKey(v => !v)}>{showKey ? '가리기' : '보기'}</button>
+                    <button className="btn ghost" type="button" onClick={() => void copyDeskKey(deskKey.key).then(setKeyCopied)}>{keyCopied ? '복사했어요 ✓' : '복사하기'}</button>
+                    <button className="btn ghost" type="button" onClick={() => downloadDeskKey(deskKey)}>파일로 저장</button>
+                  </div>
+                </>
+              ) : (
+                <p style={{ margin: '8px 0 0' }}>아직 작가의 책상이 없어요. <Link to="/desk">작가의 책상 가기</Link></p>
+              )}
             </div>
 
             <div className="card" style={{ marginBottom: 14 }}>

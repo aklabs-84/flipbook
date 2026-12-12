@@ -9,10 +9,11 @@ import DeskFirst from './DeskFirst'
 import { useAuthStore } from '../store/authStore'
 import { sendDeskToBook } from '../lib/writerBook'
 import { useWriterStore } from '../store/writerStore'
+import { whenSynced } from '../lib/writerSync'
 import '../lib/classlog'
 import {
   deskCreateAuthor, deskLogin, deskSave, deskGet, deskList, loadDeskSession, saveDeskSession, clearDeskSession,
-  loadDeskDraft, saveDeskDraft, DESK_COLORS, DESK_GENRES, firstOf, ownText,
+  copyDeskKey, downloadDeskKey, loadDeskDraft, saveDeskDraft, DESK_COLORS, DESK_GENRES, firstOf, ownText,
   type DeskSession, type DeskPieceInput, type DeskPieceItem,
 } from '../lib/desk'
 
@@ -50,6 +51,22 @@ export default function Desk() {
   const [busy, setBusy] = useState(false)
   const addToLibrary = useWriterStore(st => st.addToLibrary)
   const user = useAuthStore(st => st.user)
+  const authReady = useAuthStore(st => st.isInitialized)
+  // 로그인한 사람은 계정 서랍에서 열쇠가 따라올 때까지 기다린다 (열쇠를 두 번 만드는 사고 방지)
+  const [syncing, setSyncing] = useState(() => { const a = useAuthStore.getState(); return !a.isInitialized || !!a.user })
+  useEffect(() => {
+    if (!authReady) return
+    if (session || !user) { setSyncing(false); return }
+    let off = false
+    setSyncing(true)
+    void whenSynced(user.id).then(() => {
+      if (off) return
+      const s = loadDeskSession()
+      if (s) setSession(s)
+      setSyncing(false)
+    })
+    return () => { off = true }
+  }, [authReady, user?.id, !!session])
   const navigate = useNavigate()
   // 저장하면 AI 작가 책장에도 자동으로 담긴다 (이 기기 안에만 저장, 서버 요청 없음)
   const [shown, setShown] = useState('')
@@ -204,8 +221,8 @@ export default function Desk() {
   ] as const
   const nowIdx = steps.findIndex(s => !s[1])
 
-  if (gate && !session) {
-    return <Gate onCancel={() => { setGate(false); setPending(null) }}
+  if (gate && !session && !syncing) {
+    return <Gate loggedIn={!!user} onCancel={() => { setGate(false); setPending(null) }}
       onEnter={s => { saveDeskSession(s); setSession(s); setGate(false) }} />
   }
 
@@ -222,7 +239,8 @@ export default function Desk() {
         <span className="who">
           {session ? (<>{session.nickname}
             <button className="btn sub" type="button" onClick={() => { clearDeskSession(); setSession(null) }}>나가기</button></>
-          ) : <button className="btn sub" type="button" onClick={() => setGate(true)}>열쇠 코드로 들어가기</button>}
+          ) : syncing ? <span className="note">내 책상 여는 중…</span>
+            : <button className="btn sub" type="button" onClick={() => setGate(true)}>{user ? '별명 정하고 시작하기' : '열쇠 코드로 들어가기'}</button>}
         </span>
       </div>
       {tab === 'write' && (
@@ -413,11 +431,11 @@ export default function Desk() {
           {tab === 'shelf' && (
             <>
               <p className="newrow"><button className="btn newbig" type="button" onClick={newPiece}>+ 새 글 쓰기</button></p>
-              {session ? <DeskShelf session={session} onEdit={editPiece} /> : <NeedKey onAsk={() => setGate(true)} />}
+              {session ? <DeskShelf session={session} onEdit={editPiece} /> : <NeedKey loggedIn={!!user} syncing={syncing} onAsk={() => setGate(true)} />}
             </>
           )}
 
-          {tab === 'all' && (session ? <DeskCollect session={session} onEdit={editPiece} /> : <NeedKey onAsk={() => setGate(true)} />)}
+          {tab === 'all' && (session ? <DeskCollect session={session} onEdit={editPiece} /> : <NeedKey loggedIn={!!user} syncing={syncing} onAsk={() => setGate(true)} />)}
         </div>
       </div>
       <Footer />
@@ -426,16 +444,28 @@ export default function Desk() {
 }
 
 // ---- 입구: 새 작가 만들기 / 열쇠 코드로 들어가기 ----
-function NeedKey({ onAsk }: { onAsk: () => void }) {
+function NeedKey({ onAsk, loggedIn, syncing }: { onAsk: () => void; loggedIn: boolean; syncing: boolean }) {
+  if (syncing) {
+    return <div className="sheet" style={{ gridColumn: '1/-1', padding: '24px' }}><p>내 책상을 여는 중이에요…</p></div>
+  }
+  if (loggedIn) {
+    return (
+      <div className="sheet" style={{ gridColumn: '1/-1', padding: '24px' }}>
+        <p>저장한 글을 모아 두려면 별명을 한 번만 정해 주세요. 열쇠 코드는 내 계정에 알아서 보관돼요.</p>
+        <button className="btn big" type="button" onClick={onAsk}>별명 정하고 시작하기</button>
+      </div>
+    )
+  }
   return (
     <div className="sheet" style={{ gridColumn: '1/-1', padding: '24px' }}>
       <p>저장한 글을 보려면 열쇠 코드가 필요해요. 글을 쓰는 데는 필요 없어요.</p>
       <button className="btn big" type="button" onClick={onAsk}>열쇠 코드로 들어가기</button>
+      <p className="note">로그인하면 열쇠 코드 없이도 내 글이 열려요. <Link to="/login">로그인하기</Link></p>
     </div>
   )
 }
 
-function Gate({ onEnter, onCancel }: { onEnter: (s: DeskSession) => void; onCancel?: () => void }) {
+function Gate({ onEnter, onCancel, loggedIn }: { onEnter: (s: DeskSession) => void; onCancel?: () => void; loggedIn?: boolean }) {
   const [mode, setMode] = useState<'new' | 'have'>('new')
   const [nick, setNick] = useState('')
   const [key, setKey] = useState('')
@@ -447,7 +477,11 @@ function Gate({ onEnter, onCancel }: { onEnter: (s: DeskSession) => void; onCanc
   const create = async () => {
     if (!nick.trim()) { setErr('별명을 써 주세요'); return }
     setBusy(true); setErr('')
-    try { setIssued(await deskCreateAuthor(nick.trim())) }
+    try {
+      const made = await deskCreateAuthor(nick.trim())
+      // 로그인한 사람은 열쇠가 계정에 보관되니 코드를 보여 주지 않고 바로 들어간다
+      if (loggedIn) onEnter(made); else setIssued(made)
+    }
     catch (e) { setErr(e instanceof Error ? e.message : '잠시 후 다시 해 보세요') }
     finally { setBusy(false) }
   }
@@ -459,15 +493,9 @@ function Gate({ onEnter, onCancel }: { onEnter: (s: DeskSession) => void; onCanc
   }
   const copy = async () => {
     if (!issued) return
-    try { await navigator.clipboard.writeText(issued.key); setCopied(true) } catch { setCopied(false) }
+    setCopied(await copyDeskKey(issued.key))
   }
-  const download = () => {
-    if (!issued) return
-    const blob = new Blob([`작가의 책상 열쇠 코드: ${issued.key}\n별명: ${issued.nickname}\n(잃어버리면 글을 다시 열 수 없어요)\n`], { type: 'text/plain' })
-    const a = document.createElement('a')
-    a.href = URL.createObjectURL(blob); a.download = '작가의책상-열쇠코드.txt'; a.click()
-    URL.revokeObjectURL(a.href)
-  }
+  const download = () => { if (issued) downloadDeskKey(issued) }
 
   return (
     <div className="dk">
@@ -486,7 +514,7 @@ function Gate({ onEnter, onCancel }: { onEnter: (s: DeskSession) => void; onCanc
           </>
         ) : (
           <>
-            <p>내 글을 쓰고, 서재에 꽂아 두는 나만의 책상이에요.</p>
+            <p>{loggedIn ? '별명만 정하면 끝이에요. 열쇠 코드는 내 계정에 알아서 보관돼요.' : '내 글을 쓰고, 서재에 꽂아 두는 나만의 책상이에요.'}</p>
             <div className="sheet">
               {mode === 'new' ? (
                 <form onSubmit={e => { e.preventDefault(); void create() }}>
@@ -494,7 +522,7 @@ function Gate({ onEnter, onCancel }: { onEnter: (s: DeskSession) => void; onCanc
                   <input id="dk-nick" value={nick} maxLength={12} autoComplete="off" placeholder="예: 하늘"
                     onChange={e => setNick(e.target.value)} />
                   {err && <p className="err" role="alert">{err}</p>}
-                  <button className="btn" type="submit" disabled={busy}>{busy ? '만드는 중…' : '내 책상 만들기 →'}</button>
+                  <button className="btn" type="submit" disabled={busy}>{busy ? '만드는 중…' : loggedIn ? '시작하기 →' : '내 책상 만들기 →'}</button>
                   <p className="note">진짜 이름·학교·전화번호는 쓰지 않아요. 별명만 써요.</p>
                 </form>
               ) : (

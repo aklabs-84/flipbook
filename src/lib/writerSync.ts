@@ -121,6 +121,7 @@ let lastSent = ''          // 마지막으로 서버에 올린 내용 (같으면
 let timer: ReturnType<typeof setTimeout> | null = null
 let unsub: (() => void) | null = null
 let busy: Promise<void> = Promise.resolve()
+let ready: Promise<boolean> = Promise.resolve(false)   // 첫 합치기 결과
 
 async function fetchRemote(uid: string): Promise<VaultRow | null> {
     const { data, error } = await table().select('data, updated_at').eq('user_id', uid).maybeSingle()
@@ -193,7 +194,12 @@ export function startSync(uid: string) {
     if (userId === uid) return
     stopSync()
     userId = uid
-    void queue(() => reconcile(uid))
+    // 첫 합치기가 끝났는지 알려 주는 신호 (책상이 "열쇠 없음"이라고 잘못 판단하지 않게)
+    ready = new Promise<boolean>((resolve) => {
+        void queue(async () => {
+            try { await reconcile(uid); resolve(true) } catch (e) { resolve(false); throw e }
+        })
+    })
     unsub = useWriterStore.subscribe(() => schedulePush())
     document.addEventListener('visibilitychange', onVisible)
 }
@@ -202,7 +208,18 @@ export function stopSync() {
     if (timer) { clearTimeout(timer); timer = null }
     unsub?.(); unsub = null
     document.removeEventListener('visibilitychange', onVisible)
-    userId = null; lastRemoteAt = ''; lastSent = ''
+    userId = null; lastRemoteAt = ''; lastSent = ''; ready = Promise.resolve(false)
+}
+
+// 이 계정의 서랍 합치기가 끝날 때까지 기다린다. 끝났으면 true, 실패·시간 초과면 false
+// (자식 화면의 효과가 App보다 먼저 돌 수 있어서, 시작될 때까지 잠깐 기다린다)
+export async function whenSynced(uid: string, waitMs = 6000): Promise<boolean> {
+    const t0 = Date.now()
+    while (userId !== uid) {
+        if (Date.now() - t0 > waitMs) return false
+        await new Promise((r) => setTimeout(r, 100))
+    }
+    return ready
 }
 
 // 로그아웃: 마지막으로 올린 뒤, 성공했을 때만 이 브라우저에서 지운다 (같이 쓰는 컴퓨터에서 다음 사람과 섞이지 않게)
