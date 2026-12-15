@@ -2,6 +2,7 @@ import { useEffect, useRef, useState } from 'react'
 import QRCode from 'qrcode'
 import { toPng } from 'html-to-image'
 import { X, Download, Copy, Check, Loader2 } from 'lucide-react'
+import { supabase } from '../lib/supabase'
 
 interface ShareCardModalProps {
     isOpen: boolean
@@ -23,11 +24,46 @@ export default function ShareCardModal({ isOpen, onClose, book }: ShareCardModal
     const [copied, setCopied] = useState(false)
     const [cardStyle, setCardStyle] = useState<CardStyle>('literary')
 
-    const shareUrl = `${window.location.origin}/view/${book.id}`
+    // 서버가 도장을 찍어 준 "이 책 한 권 전용" 주소. 못 받으면 예전 주소(허브·클래스로그AI 안에서만 열림)로 대신한다
+    const [shareUrl, setShareUrl] = useState('')
+    const [shareNote, setShareNote] = useState('')
+
+    useEffect(() => {
+        if (!isOpen) return
+        let cancelled = false
+        setShareUrl('')
+        setQrDataUrl('')
+        setShareNote('')
+        const plainUrl = `${window.location.origin}/view/${book.id}`
+        ;(async () => {
+            try {
+                const { data: { session } } = await supabase.auth.getSession()
+                const res = await fetch('/api/share', {
+                    method: 'POST',
+                    headers: {
+                        'Content-Type': 'application/json',
+                        Authorization: `Bearer ${session?.access_token ?? ''}`
+                    },
+                    body: JSON.stringify({ bookId: book.id })
+                })
+                const data = await res.json().catch(() => ({}))
+                if (!res.ok || typeof data.url !== 'string') throw new Error(data.error || '링크를 만들지 못했어요')
+                if (!cancelled) setShareUrl(data.url)
+            } catch (err) {
+                console.error('share link failed:', err)
+                if (!cancelled) {
+                    setShareUrl(plainUrl)
+                    setShareNote('이 링크는 허브나 클래스로그AI 안에서만 열려요. 잠시 뒤 다시 시도해 주세요.')
+                }
+            }
+        })()
+        return () => { cancelled = true }
+    }, [isOpen, book.id])
 
     useEffect(() => {
         if (!isOpen) return
         setCopied(false)
+        if (!shareUrl) return
         QRCode.toDataURL(shareUrl, { width: 300, margin: 1, color: { dark: '#4A3228', light: '#FFFFFF' } })
             .then(setQrDataUrl)
             .catch((err) => console.error('QR code generation failed:', err))
@@ -53,6 +89,7 @@ export default function ShareCardModal({ isOpen, onClose, book }: ShareCardModal
     }
 
     const handleCopyLink = async () => {
+        if (!shareUrl) return
         try {
             await navigator.clipboard.writeText(shareUrl)
             setCopied(true)
@@ -168,7 +205,8 @@ export default function ShareCardModal({ isOpen, onClose, book }: ShareCardModal
                     <div className="flex gap-3 w-full">
                         <button
                             onClick={handleCopyLink}
-                            className="flex-1 flex items-center justify-center gap-2 px-4 py-3 rounded-lg border border-gray-200 text-gray-700 font-medium hover:bg-gray-50 transition"
+                            disabled={!shareUrl}
+                            className="flex-1 flex items-center justify-center gap-2 px-4 py-3 rounded-lg border border-gray-200 text-gray-700 font-medium hover:bg-gray-50 transition disabled:opacity-50"
                         >
                             {copied ? <Check className="w-4 h-4 text-green-500" /> : <Copy className="w-4 h-4" />}
                             {copied ? '복사됨' : '링크 복사'}
@@ -182,6 +220,7 @@ export default function ShareCardModal({ isOpen, onClose, book }: ShareCardModal
                             이미지 다운로드
                         </button>
                     </div>
+                    {shareNote && <p className="mt-3 text-xs text-tomato-red text-center">{shareNote}</p>}
                 </div>
             </div>
         </div>

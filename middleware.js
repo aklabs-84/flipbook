@@ -98,6 +98,22 @@ function readCookie(request, name) {
   return '';
 }
 
+// ---- 공유 링크(책 한 권짜리) ---------------------------------------------
+// 책 주인이 공유하기에서 만든 주소(/view/책번호?s=도장)로 들어오면, 그 책 한 권과 화면 껍데기 파일만 열어 준다.
+// 도장은 api/share.js 가 "로그인한 책 주인 + 공개된 책"일 때만 찍어 준다. 번호를 바꾸면 도장이 안 맞아 막힌다.
+const SHARE_COOKIE = 'share_ok';
+const VIEW_PATH_RE = /^\/view\/([0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12})\/?$/i;
+// 화면 껍데기에 필요한 파일(자바스크립트·그림·글꼴 등)만. /api/* 는 제외
+const ASSET_PATH_RE = /^\/(?!api\/)(assets\/.*|[^?]*\.[a-z0-9]{1,8})$/i;
+
+async function verifyShareSig(secret, bookId, sig) {
+  try {
+    return await crypto.subtle.verify('HMAC', await hmacKey(secret), b64uToBytes(sig), enc.encode(`share:${bookId}`));
+  } catch {
+    return false;
+  }
+}
+
 // ---- 허브에 "지금 켜져 있어?" 묻기 (60초 기억) ---------------------------
 let statusCache = null; // { on: boolean, at: number }
 let statusInflight = null; // 동시에 여러 명이 와도 허브에는 한 번만 묻는다
@@ -194,6 +210,36 @@ export default async function middleware(request) {
     return next();
   }
 
-  // 3) 입장권도 쿠키도 없음
+  // 3) 공유 링크로 처음 들어온 경우: 도장이 맞으면 "그 책 전용" 쿠키를 주고 책 주소로 보낸다
+  const viewMatch = url.pathname.match(VIEW_PATH_RE);
+  const shareSig = url.searchParams.get('s');
+  if (viewMatch && shareSig) {
+    const bookId = viewMatch[1].toLowerCase();
+    if (await verifyShareSig(secret, bookId, shareSig)) {
+      return new Response(null, {
+        status: 302,
+        headers: {
+          Location: `/view/${bookId}?shared=1`,
+          'Set-Cookie': `${SHARE_COOKIE}=${bookId}.${shareSig}; Max-Age=${COOKIE_MAX_AGE}; Path=/; HttpOnly; Secure; SameSite=Lax`,
+          'Cache-Control': 'no-store',
+        },
+      });
+    }
+    return blockedPage(hubUrl);
+  }
+
+  // 4) 공유 쿠키가 있는 브라우저: 그 책 주소와 화면 껍데기 파일만 통과
+  const shareCookie = readCookie(request, SHARE_COOKIE);
+  const dot = shareCookie.indexOf('.');
+  if (dot > 0) {
+    const cookieBookId = shareCookie.slice(0, dot).toLowerCase();
+    const cookieSig = shareCookie.slice(dot + 1);
+    if (await verifyShareSig(secret, cookieBookId, cookieSig)) {
+      const sameBook = viewMatch && viewMatch[1].toLowerCase() === cookieBookId;
+      if (sameBook || ASSET_PATH_RE.test(url.pathname)) return next();
+    }
+  }
+
+  // 5) 입장권도 쿠키도 없음
   return blockedPage(hubUrl);
 }

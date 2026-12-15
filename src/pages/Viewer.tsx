@@ -1,5 +1,5 @@
 import { useEffect, useState } from 'react'
-import { useParams, useLocation, Link } from 'react-router-dom'
+import { useParams, useLocation, useSearchParams, Link } from 'react-router-dom'
 import { useBookStore } from '../store/bookStore'
 import { useUIStore } from '../store/uiStore'
 import { useAuthStore } from '../store/authStore'
@@ -15,6 +15,8 @@ export default function Viewer() {
     const { bookId } = useParams()
     // 갤러리에서 들어온 경우, 나가기를 누르면 갤러리로 돌아간다
     const fromGallery = useLocation().state?.from === '/gallery'
+    // 책 주인이 만든 공유 링크(?shared=1)로 들어온 사람은 이 책만 본다 → 다른 화면으로 가는 버튼을 숨긴다
+    const isShared = useSearchParams()[0].get('shared') === '1'
     const {
         fetchBookDetails,
         resetBook,
@@ -94,12 +96,14 @@ export default function Viewer() {
                         비공개 작품이거나, 링크가 잘못되었거나<br />
                         삭제된 작품일 수 있어요.
                     </p>
+                    {!isShared && (
                     <Link
                         to="/gallery"
                         className="block w-full py-4 bg-brand-purple text-white font-bold rounded-xl shadow-lg hover:shadow-xl hover:bg-indigo-600 transition-all transform hover:-translate-y-1"
                     >
                         전시관으로 가기
                     </Link>
+                    )}
                 </div>
             </div>
         )
@@ -145,7 +149,7 @@ export default function Viewer() {
             {/* Minimal Header */}
             <header className="absolute top-0 left-0 right-0 h-14 md:h-20 flex items-start pt-3 md:pt-6 px-3 md:px-6 justify-between z-10 pointer-events-none">
                 <div className="pointer-events-auto flex items-center gap-1.5 md:gap-2 min-w-0">
-                    <Link
+                    {!isShared && <Link
                         to={fromGallery || !user ? '/gallery' : '/dashboard'}
                         className="group flex items-center gap-1.5 md:gap-2 bg-white/80 backdrop-blur-md border border-white/50 px-2.5 md:px-4 py-1.5 md:py-2 rounded-2xl shadow-sm hover:shadow-md hover:bg-white transition-all text-earth-brown hover:text-carrot-orange shrink-0"
                     >
@@ -153,8 +157,8 @@ export default function Viewer() {
                             <path strokeLinecap="round" strokeLinejoin="round" d="M10.5 19.5L3 12m0 0l7.5-7.5M3 12h18" />
                         </svg>
                         <span className="font-bold text-xs md:text-sm">나가기</span>
-                    </Link>
-                    {!user && (
+                    </Link>}
+                    {!user && !isShared && (
                         <Link
                             to="/login"
                             state={{ from: `/view/${bookId}` }}
